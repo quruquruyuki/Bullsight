@@ -322,6 +322,10 @@ export const DEFAULT_CFG = {
   slipPct: 0.1,        // スリッページ（想定より不利な値段で約定する分、%）
   slPct: 0,            // 損切り（買値から何%下がったら売るか。0=なし）
   tpPct: 0,            // 利確（買値から何%上がったら売るか。0=なし）
+  trailPct: 0,         // トレイリングストップ（買ってからの最高値＝終値から何%下がったら売るか。0=なし）
+  atrMult: 0,          // ATRストップ（買ってからの最高値から ATR の何倍下がったら売るか。0=なし）
+  atrN: 14,            // ATRストップで使う ATR の日数
+  holdDays: 0,         // 日数で手じまい（買ってから何営業日たったら売るか。0=なし）
   maxPosPct: 100,      // 1銘柄に使う上限（資産に対する%。銘柄数で等分した値と小さい方を使う）
   maxTradesPerDay: 4,  // 1日の約定回数の上限
   maxDailyLossPct: 5,  // 1日でこれ以上資産が減ったら停止（%）
@@ -365,6 +369,10 @@ export function normalizeCfg(c) {
     slipPct: num(cfg.slipPct, 0, 5, 0.1),
     slPct: num(cfg.slPct, 0, 90, 0),
     tpPct: num(cfg.tpPct, 0, 1000, 0),
+    trailPct: num(cfg.trailPct, 0, 90, 0),
+    atrMult: num(cfg.atrMult, 0, 20, 0),
+    atrN: Math.round(num(cfg.atrN, 2, 100, 14)),
+    holdDays: Math.round(num(cfg.holdDays, 0, 2000, 0)),
     maxPosPct: num(cfg.maxPosPct, 1, 100, 100),
     maxTradesPerDay: Math.round(num(cfg.maxTradesPerDay, 1, 100, 4)),
     maxDailyLossPct: num(cfg.maxDailyLossPct, 0, 100, 5),
@@ -447,6 +455,8 @@ function emaArr(a, n) {
   return out;
 }
 
+// 売りシグナル以外で手じまいする理由（このあとはシグナルが一度消えるまで入り直さない）
+const EXIT_BLOCK = new Set(["損切り", "利確", "トレイリング", "ATRストップ", "日数で手じまい"]);
 // 値動きの大きさ（ATR、ワイルダーの平均）
 function atrArr(bars, n) {
   const out = new Array(bars.length).fill(null);
@@ -1172,6 +1182,9 @@ export function runDays(cfgIn, stateIn, data, opts = {}) {
       if (j != null && tb[s][j].c > 0) { const k = an.L / tb[s][j].c; tb[s] = tb[s].map(b => ({ ...b, o: b.o * k, h: b.h * k, l: b.l * k, c: b.c * k })); }
     }
   }
+  // ATRストップ用。売買する値動き（レバレッジなら倍の動き）で計算する
+  const atr = {};
+  if (cfg.atrMult > 0) for (const s of syms) atr[s] = atrArr(tb[s], cfg.atrN);
   const dates = [...new Set(syms.flatMap(s => data[s].map(b => b.d)))]
     .filter(d => (!st.lastDate || d > st.lastDate) && (!opts.toDate || d <= opts.toDate)).sort();
   // 相場フィルター：その日が「弱気」かどうか（自動探索では前もって計算した表を使う）
@@ -1236,7 +1249,7 @@ export function runDays(cfgIn, stateIn, data, opts = {}) {
         if (qty <= 0) { notes.push({ d: D, msg: `${o.symbol}：資金が足りず空売りできませんでした（${cfg.lot}株単位）` }); continue; }
         const f = qty * price * fee;
         st.cash -= f;
-        st.positions[o.symbol] = { qty, avg: price, cost: qty * price, entry: D, short: true, feeIn: f };
+        st.positions[o.symbol] = { qty, avg: price, cost: qty * price, entry: D, short: true, feeIn: f, ext: price };
         trades.push({ d: D, symbol: o.symbol, side: "sell", qty, price, fee: f, pnl: null, reason: o.reason });
         fills++;
         continue;
@@ -1258,7 +1271,7 @@ export function runDays(cfgIn, stateIn, data, opts = {}) {
         if (qty <= 0) { notes.push({ d: D, msg: `${o.symbol}：資金が足りず買えませんでした（${cfg.lot}株単位）` }); continue; }
         const cost = qty * price, f = cost * fee;
         st.cash -= cost + f;
-        st.positions[o.symbol] = { qty, avg: price, cost: cost + f, entry: D };
+        st.positions[o.symbol] = { qty, avg: price, cost: cost + f, entry: D, ext: price };
         trades.push({ d: D, symbol: o.symbol, side: "buy", qty, price, fee: f, pnl: null, reason: o.reason });
         fills++;
       }
@@ -1298,16 +1311,26 @@ export function runDays(cfgIn, stateIn, data, opts = {}) {
           // 損切り・利確は、空売りなら向きが逆（上がったら損切り、下がったら利確）
           const move = (p.short ? p.avg - c : c - p.avg) / p.avg * 100;
           let reason = null;
+          // 買ってからの一番有利な終値（買いなら最高値、空売りなら最安値）。古い記録にはないので買値から始める
+          p.ext = p.short ? Math.min(p.ext ?? p.avg, c) : Math.max(p.ext ?? p.avg, c);
+          const back = p.short ? c - p.ext : p.ext - c; // 一番有利な値からの戻り（値段の差）
+          const ia = atr[s]?.[i], ie = idx[s].get(p.entry);
           if (cfg.slPct > 0 && move <= -cfg.slPct) reason = "損切り";
           else if (cfg.tpPct > 0 && move >= cfg.tpPct) reason = "利確";
+          else if (cfg.trailPct > 0 && back >= p.ext * cfg.trailPct / 100) reason = "トレイリング";
+          else if (cfg.atrMult > 0 && ia > 0 && back >= ia * cfg.atrMult) reason = "ATRストップ";
+          else if (cfg.holdDays > 0 && ie != null && i - ie >= cfg.holdDays) reason = "日数で手じまい";
           else if (rgOn && rg.action === "exit" && (p.short ? !bear : bear)) reason = "相場フィルター";
           else if (!want) reason = p.short ? "買い戻しシグナル" : "売りシグナル";
           if (reason && !has(false)) {
             st.pending.push({ symbol: s, side: p.short ? "buy" : "sell", open: false, reason, signalDate: D });
-            if (reason === "損切り" || reason === "利確") st.blocked[s] = true; // 損切り・利確のあとは、シグナルが一度消えるまで入り直さない
+            // 損切り・利確などのあとは、シグナルが一度消えるまで入り直さない。
+            // トレイリング・ATR・日数のあとは、買ってからの最高値（空売りは最安値）を抜けたら、流れが戻ったとみて入り直せる
+            if (EXIT_BLOCK.has(reason)) st.blocked[s] = ["損切り", "利確"].includes(reason) ? true : { lvl: p.ext, short: !!p.short };
           }
         } else {
-          if (st.blocked[s] && !want) delete st.blocked[s];
+          const bk = st.blocked[s];
+          if (bk && (!want || (typeof bk === "object" && (bk.short ? c < bk.lvl : c > bk.lvl)))) delete st.blocked[s];
           // 買いは「弱気なら控える」、空売りは「弱気のときだけ仕掛ける」
           const stop = short ? (rgOn && !bear) : (bear && rg.action !== "half");
           if (want && !stop && !st.blocked[s] && !has(true)) st.pending.push({ symbol: s, side: short ? "sell" : "buy", open: true, reason: short ? "空売りシグナル" : "買いシグナル", signalDate: D, ...(bear && !short ? { scale: 0.5 } : {}) });

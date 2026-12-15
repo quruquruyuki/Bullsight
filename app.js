@@ -301,7 +301,7 @@ function readCfg() {
   const n = id => Number(String($(id).value).replace(/[,\s]/g, ""));
   return normalizeCfg({
     strategy, params, symbols: parseSyms($("btSymbols").value),
-    initialCash: n("btCash"), lot: n("btLot"), sizeMode: $("btSize").value, sizeVal: $("btSize").value === "pct" ? 0 : n("btSizeVal"), slPct: n("btSl"), tpPct: n("btTp"),
+    initialCash: n("btCash"), lot: n("btLot"), sizeMode: $("btSize").value, sizeVal: $("btSize").value === "pct" ? 0 : n("btSizeVal"), slPct: n("btSl"), tpPct: n("btTp"), trailPct: n("btTrail"), atrMult: n("btAtr"), holdDays: n("btHold"),
     feePct: n("btFee"), slipPct: n("btSlip"), maxPosPct: $("btSize").value === "pct" ? n("btSizeVal") : 100, trendMa: n("btTrend"),
     side: $("btSide").value, borrowPct: n("btBorrow"),
     taxPct: { tokutei: 20.315, nisa: 0, none: 0 }[$("btAcct").value] ?? 0, lev: Number($("btLev").value) || 1, levCostPct: n("btLevCost"),
@@ -365,7 +365,7 @@ $("btRun").onclick = async () => {
 };
 
 /* ---------- フォームの保存・呼び出し・クリア ---------- */
-const FORM_IDS = ["btBench", "btAcct", "btLev", "btLevCost", "btSymbols", "btStrategy", "btFearSym", "btRgAct", "btCash", "btLot", "btSize", "btSizeVal", "btSl", "btTp", "btSide", "btBorrow", "btTrend", "btFee", "btSlip"];
+const FORM_IDS = ["btBench", "btAcct", "btLev", "btLevCost", "btSymbols", "btStrategy", "btFearSym", "btRgAct", "btCash", "btLot", "btSize", "btSizeVal", "btSl", "btTp", "btTrail", "btAtr", "btHold", "btSide", "btBorrow", "btTrend", "btFee", "btSlip"];
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* 保存できなくても動く */ } } };
 function getForm() {
   const f = { market, period, params: {}, rg: rgRows.map(r => ({ preset: r.preset, role: r.role, val: r.val })) };
@@ -390,7 +390,7 @@ function setForm(f) {
 }
 const saveForm = () => store.set("st-form", getForm());
 function clearForm() {
-  setForm({ market, period: 2, btBench: "index", btAcct: "tokutei", btLev: "1", btLevCost: "1", btStrategy: "sma", btRgAct: "nobuy", btSize: "pct", btSl: "0", btTp: "0", btSide: "long", btBorrow: "1", btTrend: "0", btFee: "0", btSlip: "0.1" });
+  setForm({ market, period: 2, btBench: "index", btAcct: "tokutei", btLev: "1", btLevCost: "1", btStrategy: "sma", btRgAct: "nobuy", btSize: "pct", btSl: "0", btTp: "0", btTrail: "0", btAtr: "0", btHold: "0", btSide: "long", btBorrow: "1", btTrend: "0", btFee: "0", btSlip: "0.1" });
   $("btErr").textContent = ""; $("exOut").innerHTML = "";
   saveForm(); toast("設定をクリアしました");
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -423,6 +423,18 @@ async function addBench(m, data, from) {
   const [km, ks] = k.split(":"), v = await getBars(km, [ks], from);
   if (v.data[ks]?.length) data[k] = v.data[ks];
 }
+
+/* ---------- 売り方（トレイリング・ATR・日数） ---------- */
+const EXIT0 = { trailPct: 0, atrMult: 0, holdDays: 0 };
+const EX_EXITS = { trail: { ...EXIT0, trailPct: 10 }, atr: { ...EXIT0, atrMult: 3 }, hold: { ...EXIT0, holdDays: 20 } };
+// 数値を詰めるときに試す売り方の数値
+const EXIT_GRID = { trailPct: [5, 8, 10, 15, 20, 25], atrMult: [2, 2.5, 3, 4, 5], holdDays: [5, 10, 20, 40, 60] };
+const exitKey = e => e && Object.keys(EXIT_GRID).find(k => e[k] > 0);
+const exitLabel = e => !e ? "" : [e.trailPct > 0 ? `トレイリング${e.trailPct}%` : "", e.atrMult > 0 ? `ATRの${e.atrMult}倍` : "", e.holdDays > 0 ? `${e.holdDays}日で手じまい` : ""].filter(Boolean).join("・");
+// 売り方を、数値を変えて試す一覧にする（戦略の数値は固定）
+const exitGrid = e => { const k = exitKey(e); return k ? EXIT_GRID[k].map(v => ({ ...EXIT0, [k]: v })) : []; };
+// 細かい設定の欄に売り方を入れる（exit がなければ何もしない）
+function applyExit(e) { if (!e) return; $("btTrail").value = e.trailPct || 0; $("btAtr").value = e.atrMult || 0; $("btHold").value = e.holdDays || 0; }
 
 /* ---------- 自動探索の結果（優先する見方で並べかえる） ---------- */
 let exState = null, exAll = [];
@@ -479,7 +491,7 @@ function renderEx() {
   // 成績がまったく同じもの（フィルターが一度も効かなかったなど）は1行にまとめる
   const seen = new Map();
   for (const x of sorted) {
-    const id = `${x.r.st}|${JSON.stringify(x.r.params)}|${x.r.M.totalPct.toFixed(3)}|${x.r.M.maxDDPct.toFixed(3)}|${x.r.M.trades}`;
+    const id = `${x.r.st}|${JSON.stringify(x.r.params)}|${exitLabel(x.r.exit)}|${x.r.M.totalPct.toFixed(3)}|${x.r.M.maxDDPct.toFixed(3)}|${x.r.M.trades}`;
     if (seen.has(id)) seen.get(id).same.push(x.r.c); else seen.set(id, { ...x.r, pass: x.p, same: [] });
   }
   exAll = [...seen.values()];
@@ -492,7 +504,7 @@ function renderEx() {
     return `<span style="${col}">${v == null ? "—" : (v >= 0 ? "+" : "") + v.toFixed(0)}</span>`;
   }).join("")}</div>`;
   const ruleText = (c, act) => !c ? "フィルターなし" : (/[るいた]$/.test(c.P.label) ? c.P.label + "とき" : c.P.label + "のとき") + (c.f.role === "only" ? "だけ持つ" : "は降りる") + (act === "nobuy" ? "（新規だけ止める）" : "");
-  const stName = r => (r.st === "hold" ? "買って持ち続ける" : STRATEGIES[r.st].label) + (r.alt ? `（${shortParams(r.st, r.params)}）` : "");
+  const stName = r => (r.st === "hold" ? "買って持ち続ける" : STRATEGIES[r.st].label) + (r.alt ? `（${shortParams(r.st, r.params)}）` : "") + (exitKey(r.exit) ? `＋${exitLabel(r.exit)}` : "");
   const passText = {
     half: `年率が買い持ちの9割以上（${(benchM.cagrPct * 0.9).toFixed(1)}%以上）で、最大下落が買い持ちの半分以下（-${(benchM.maxDDPct * 0.5).toFixed(0)}%以内）`,
     balance: `${K}区間のうち${need}区間以上で買い持ちに勝ち、全体の効率も上回った`,
@@ -519,6 +531,7 @@ function renderEx() {
     for (const [k, v] of Object.entries(r.params || {})) { const el = $("bp_" + k); if (el) el.value = v; }
     rgRows = r.c ? [{ ...r.c.row }] : []; renderRg();
     if (r.c) $("btRgAct").value = r.act;
+    applyExit(r.exit);
     $("btRun").click();
   });
 }
@@ -541,13 +554,16 @@ function prioBeats(prio, M, B) {
   if (prio === "calmar") return calmar(M) > calmar(B);
   return M.sharpe > B.sharpe;
 }
+// 戦略の数値と売り方を短く書く
+const tuneText = (st, params, exit) => [st === "hold" ? "" : shortParams(st, params), exitLabel(exit)].filter(Boolean).join(" / ") || "—";
 const better = (a, b) => (a[0] - b[0]) || (a[1] - b[1]);
 async function runTune() {
   const S = exState, out = $("exTuneOut");
   if (!S) return;
   const prio = $("exPrio").querySelector(".on")?.dataset.v || "half";
   // 上から順に、数値を変えられる組み合わせを5つ（買い持ち＋フィルターは数値がないので飛ばす）
-  const cands = exAll.filter(r => r.st !== "hold" && GRIDS[r.st] && Object.keys(GRIDS[r.st]).length).slice(0, 5);
+  const tunable = r => exitKey(r.exit) || (r.st !== "hold" && GRIDS[r.st] && Object.keys(GRIDS[r.st]).length);
+  const cands = exAll.filter(tunable).slice(0, 5);
   if (!cands.length) { out.innerHTML = `<div class="empty">数値を変えられる組み合わせがありません（買って持ち続けるには数値がありません）</div>`; return; }
   const { dates, data, maps, cfg0, start, m, benchEq, plan } = S;
   if (plan === "short") { out.innerHTML = `<div class="plan short">期間が${S.yrs.toFixed(1)}年と短いため、数値を詰めても、良くなったのか偶然なのかを判断できません。期間を3年以上にして試してください（日本株は無料プランで約2年分のため、米国株で試すか「似た銘柄で確かめる」を使ってください）。</div>`; return; }
@@ -564,21 +580,23 @@ async function runTune() {
       busy($("exTune"), true, `数値を詰めています… ${ci + 1}/${cands.length}`);
       await tick();
       const regime = r.c ? { mode: "auto", action: r.act, filters: [r.c.f] } : { mode: "off" };
-      const run = params => {
-        const cfg = { ...cfg0, strategy: r.st, params, fearSym: STRATEGIES[r.st].needsVol ? (m === "JP" ? "NKVI" : "VIX") : "", fearLag: false, regime };
+      const run = (params, exit = r.exit) => {
+        const cfg = { ...cfg0, ...(exit || {}), strategy: r.st, params, fearSym: STRATEGIES[r.st].needsVol ? (m === "JP" ? "NKVI" : "VIX") : "", fearLag: false, regime };
         const res = backtest(cfg, data, { from: start, sig: precomputeSignals(cfg, data), bearMap: r.c ? maps.get(r.c) : undefined, noBench: true });
         if (!res.metrics) return null;
         const A = partMetrics(res.equity, res.trades, dates[0], split), B = partMetrics(res.equity, res.trades, next, last);
-        return A && B ? { params: normalizeCfg(cfg).params, A, B, M: res.metrics } : null;
+        return A && B ? { params: normalizeCfg(cfg).params, exit, A, B, M: res.metrics } : null;
       };
       const base = run(r.params);
       const tried = [];
-      for (const p of combos(GRIDS[r.st])) {
+      // 戦略の数値（売り方は固定）と、売り方の数値（戦略の数値は固定）を試す
+      for (const p of r.st === "hold" ? [] : combos(GRIDS[r.st] || {})) {
         const full = { ...r.params, ...p };
         if (!validParams(r.st, full)) continue;
         const x = run(full);
         if (x && x.A.trades > 0) tried.push(x);
       }
+      for (const e of exitGrid(r.exit)) { const x = run(r.params, e); if (x && x.A.trades > 0) tried.push(x); }
       if (!base || !tried.length) continue;
       // 前半だけで一番良い数値を選ぶ（後半の結果は選ぶときに見ない）
       const best = tried.reduce((a, b) => better(prioScore(prio, b.A, bA), prioScore(prio, a.A, bA)) > 0 ? b : a);
@@ -591,10 +609,10 @@ async function runTune() {
   const ruleText = (c, act) => !c ? "フィルターなし" : (/[るいた]$/.test(c.P.label) ? c.P.label + "とき" : c.P.label + "のとき") + (c.f.role === "only" ? "だけ持つ" : "は降りる") + (act === "nobuy" ? "（新規だけ止める）" : "");
   out.innerHTML = `<div class="swsum">選ぶのに使った期間 <span class="num">${fmtD(dates[0])}〜${fmtD(split)}</span>／封印していた確かめの期間 <span class="num">${fmtD(next)}〜${fmtD(last)}</span>。並べ方「${EX_PRIO[prio].label}」の基準で、前の期間の成績だけを見て数値を選びました。確かめの期間は、ここで初めて使っています。</div>` +
     results.map((x, i) => `<div class="tune">
-      <div class="t"><b>${esc(STRATEGIES[x.r.st].label)}</b><small>${esc(ruleText(x.r.c, x.r.act))}</small></div>
+      <div class="t"><b>${esc(STRATEGIES[x.r.st].label)}${exitKey(x.r.exit) ? "＋" + esc(exitLabel(x.r.exit)) : ""}</b><small>${esc(ruleText(x.r.c, x.r.act))}</small></div>
       <table class="t sw"><tr><th></th><th>選ぶ期間 年率<br>下落</th><th>確かめ 年率<br>下落</th></tr>
-      <tr><td class="p">探索で使った数値<br><span class="mu" style="font-size:11px">${esc(shortParams(x.r.st, x.base.params))}</span></td><td>${cell(x.base.A)}</td><td>${cell(x.base.B)}</td></tr>
-      <tr><td class="p"><b>詰めた数値</b><br><span class="mu" style="font-size:11px">${esc(shortParams(x.r.st, x.best.params))}</span></td><td>${cell(x.best.A)}</td><td>${cell(x.best.B)}</td></tr>
+      <tr><td class="p">探索で使った数値<br><span class="mu" style="font-size:11px">${esc(tuneText(x.r.st, x.base.params, x.base.exit))}</span></td><td>${cell(x.base.A)}</td><td>${cell(x.base.B)}</td></tr>
+      <tr><td class="p"><b>詰めた数値</b><br><span class="mu" style="font-size:11px">${esc(tuneText(x.r.st, x.best.params, x.best.exit))}</span></td><td>${cell(x.best.A)}</td><td>${cell(x.best.B)}</td></tr>
       <tr><td class="p mu">${esc(S.bname)}</td><td>${cell(bA)}</td><td>${cell(bB)}</td></tr></table>
       <p class="verdict ${x.improved ? "up" : "dn"}">${x.improved ? "封印していた期間でも、探索で使った数値より良くなりました。数値を変える意味がありそうです。" : "封印していた期間では、探索で使った数値以下でした。選ぶ期間に合わせすぎた可能性が高く、元の数値のままが無難です。"}<br><span class="mu">試した${x.n}通りのうち、封印していた期間で${esc(S.bname)}より良かった（${esc(EX_PRIO[prio].label)}の基準）のは ${x.okShare.toFixed(0)}%。${x.okShare >= 50 ? "数値を多少変えても崩れにくい組み合わせです。" : x.okShare >= 20 ? "数値によって当たり外れがあります。" : "ほとんどの数値で負けています。たまたま良かっただけかもしれません。"}</span></p>
       <button class="btn ghost sm" data-tune="${i}">詰めた数値で検証する</button></div>`).join("");
@@ -604,6 +622,7 @@ async function runTune() {
     for (const [k, v] of Object.entries(x.best.params)) { const el = $("bp_" + k); if (el) el.value = v; }
     rgRows = x.r.c ? [{ ...x.r.c.row }] : []; renderRg();
     if (x.r.c) $("btRgAct").value = x.r.act;
+    applyExit(x.best.exit);
     $("btRun").click();
   });
 }
@@ -728,12 +747,13 @@ async function runWalkForward(cands, prio) {
       const regime = r.c ? { mode: "auto", action: r.act, filters: [r.c.f] } : { mode: "off" };
       const runs = [];
       const base = { ...r.params };
-      for (const p of [{}, ...combos(GRIDS[r.st])]) {
+      const grid = [...[{}, ...(r.st === "hold" ? [] : combos(GRIDS[r.st] || {}))].map(p => [p, r.exit]), ...exitGrid(r.exit).map(e => [{}, e])];
+      for (const [gi, [p, exit]] of grid.entries()) {
         const params = { ...base, ...p };
         if (!validParams(r.st, params)) continue;
-        const cfg = { ...cfg0, strategy: r.st, params, fearSym: STRATEGIES[r.st].needsVol ? (m === "JP" ? "NKVI" : "VIX") : "", fearLag: false, regime };
+        const cfg = { ...cfg0, ...(exit || {}), strategy: r.st, params, fearSym: STRATEGIES[r.st].needsVol ? (m === "JP" ? "NKVI" : "VIX") : "", fearLag: false, regime };
         const res = backtest(cfg, data, { from: start, sig: precomputeSignals(cfg, data), bearMap: r.c ? maps.get(r.c) : undefined, noBench: true });
-        if (res.metrics) runs.push({ params: normalizeCfg(cfg).params, eq: res.equity, trades: res.trades, isBase: !Object.keys(p).length });
+        if (res.metrics) runs.push({ params: normalizeCfg(cfg).params, exit, eq: res.equity, trades: res.trades, isBase: gi === 0 });
       }
       const baseRun = runs.find(x => x.isBase);
       if (!baseRun || runs.length < 2) continue;
@@ -749,14 +769,14 @@ async function runWalkForward(cands, prio) {
           if (!best || better(k, bestK) > 0) { best = x; bestK = k; }
         }
         best = best || baseRun;
-        picks.push({ y, params: best.params });
+        picks.push({ y, params: best.params, exit: best.exit });
         wf.push(...dailyRets(best.eq, yStart(y), yEnd(y)));
         df.push(...dailyRets(baseRun.eq, yStart(y), yEnd(y)));
         bh.push(...dailyRets(benchEq, yStart(y), yEnd(y)));
       }
       const mW = metrics(chain(wf), [], 1e6), mD = metrics(chain(df), [], 1e6), mB = metrics(chain(bh), [], 1e6);
       if (!mW || !mD || !mB) continue;
-      const kinds = new Set(picks.map(p => JSON.stringify(p.params))).size;
+      const kinds = new Set(picks.map(p => JSON.stringify([p.params, p.exit]))).size;
       results.push({ r, picks, mW, mD, mB, kinds, beatsBench: prioBeats(prio, mW, mB), beatsBase: better(prioScore(prio, mW, mB), prioScore(prio, mD, mB)) > 0 });
     }
   } catch (e) { out.innerHTML = `<div class="err">${esc(e.message)}</div>`; busy($("exTune"), false); return; }
@@ -765,17 +785,18 @@ async function runWalkForward(cands, prio) {
   const ruleText = (c, act) => !c ? "フィルターなし" : (/[るいた]$/.test(c.P.label) ? c.P.label + "とき" : c.P.label + "のとき") + (c.f.role === "only" ? "だけ持つ" : "は降りる") + (act === "nobuy" ? "（新規だけ止める）" : "");
   out.innerHTML = `<div class="swsum">試した年：<b>${testYears[0]}〜${testYears[testYears.length - 1]}年</b>（${testYears.length}年）。毎年、その前までのデータだけで並べ方「${EX_PRIO[prio].label}」の基準の一番良い数値を選び、その1年だけ使った成績をつないでいます。実際に毎年数値を見直しながら運用した場合に近い確かめ方です。</div>` +
     results.map((x, i) => `<div class="tune">
-      <div class="t"><b>${esc(STRATEGIES[x.r.st].label)}</b><small>${esc(ruleText(x.r.c, x.r.act))}</small></div>
+      <div class="t"><b>${esc(STRATEGIES[x.r.st].label)}${exitKey(x.r.exit) ? "＋" + esc(exitLabel(x.r.exit)) : ""}</b><small>${esc(ruleText(x.r.c, x.r.act))}</small></div>
       <table class="t sw"><tr><th></th><th>試した年の<br>年率・下落</th></tr>
       <tr><td class="p"><b>毎年選び直した場合</b></td><td>${cell(x.mW)}</td></tr>
-      <tr><td class="p">探索の数値のまま<br><span class="mu" style="font-size:11px">${esc(shortParams(x.r.st, x.picks.length ? x.r.params : {}))}</span></td><td>${cell(x.mD)}</td></tr>
+      <tr><td class="p">探索の数値のまま<br><span class="mu" style="font-size:11px">${esc(tuneText(x.r.st, x.r.params, x.r.exit))}</span></td><td>${cell(x.mD)}</td></tr>
       <tr><td class="p mu">${esc(S.bname)}</td><td>${cell(x.mB)}</td></tr></table>
       <p class="verdict ${x.beatsBench ? "up" : "dn"}">${x.beatsBench ? `毎年選び直しても、${esc(S.bname)}より良い成績でした（${esc(EX_PRIO[prio].label)}の基準）。` : `毎年選び直した場合、${esc(S.bname)}には届きませんでした（${esc(EX_PRIO[prio].label)}の基準）。`}${x.beatsBase ? "数値を見直すほうが、探索の数値のままより良くなりました。" : "数値を見直しても、探索の数値のままより良くはなりませんでした。数値は固定のほうが無難です。"}<br>
       <span class="mu">選ばれた数値は${x.picks.length}年で${x.kinds}種類。${x.kinds <= Math.max(2, x.picks.length / 3) ? "毎年ほぼ同じ数値が選ばれていて、安定しています。" : "年によって選ばれる数値がよく変わり、不安定です。"}</span></p>
-      <details class="more"><summary>年ごとに選ばれた数値</summary><div class="body">${x.picks.map(p => `<div class="mu" style="font-size:12px">${p.y}年：${esc(shortParams(x.r.st, p.params))}</div>`).join("")}</div></details>
+      <details class="more"><summary>年ごとに選ばれた数値</summary><div class="body">${x.picks.map(p => `<div class="mu" style="font-size:12px">${p.y}年：${esc(tuneText(x.r.st, p.params, p.exit))}</div>`).join("")}</div></details>
       <button class="btn ghost sm" data-wf="${i}">最新の年に選ばれた数値で検証する</button></div>`).join("");
   out.querySelectorAll("[data-wf]").forEach(b => b.onclick = () => {
-    const x = results[Number(b.dataset.wf)], p = x.picks[x.picks.length - 1].params;
+    const x = results[Number(b.dataset.wf)], pk = x.picks[x.picks.length - 1], p = pk.params;
+    applyExit(pk.exit);
     $("btStrategy").value = x.r.st; renderParams();
     for (const [k, v] of Object.entries(p)) { const el = $("bp_" + k); if (el) el.value = v; }
     rgRows = x.r.c ? [{ ...x.r.c.row }] : []; renderRg();
@@ -832,6 +853,7 @@ $("exRun").onclick = async () => {
       for (const v of EX_VARIANTS[st] || []) variants.push({ st, params: v, alt: true });
     }
     const acts = $("exAct").value === "both" ? ["exit", "nobuy"] : [$("exAct").value];
+    const xv = $("exExit").value, exits = xv === "all" ? [null, EX_EXITS.trail, EX_EXITS.atr, EX_EXITS.hold] : [EX_EXITS[xv] || null];
     // 相場フィルターの判定は、条件ごとに1回だけ計算しておく
     const allDates = [...new Set(ok.flatMap(s => data[s].map(b => b.d)))].sort();
     const maps = new Map(filters.filter(Boolean).map(c => [c, regimeMap({ ...cfg0, regime: { mode: "auto", filters: [c.f] } }, data, allDates)]));
@@ -842,12 +864,13 @@ $("exRun").onclick = async () => {
       const cfgS = { ...cfg0, strategy: v.st, params: v.params, fearSym: STRATEGIES[v.st].needsVol ? (m === "JP" ? "NKVI" : "VIX") : "", fearLag: false };
       const sig = precomputeSignals(cfgS, data);
       for (const c of filters) {
-        // 買い持ちでフィルターなしは比べる相手と同じなので、レバレッジがあるときだけ試す
-        if (v.st === "hold" && !c && !(base.lev > 1)) continue;
+        for (const exit of exits) {
+        // 買い持ちでフィルターなし・売り方なしは比べる相手と同じなので、レバレッジがあるときだけ試す
+        if (v.st === "hold" && !c && !exitKey(exit || cfg0) && !(base.lev > 1)) continue;
         for (const act of c ? acts : ["exit"]) {
           // 買い持ち＋「新しく買わない」は、一度買ったら売らないので試さない
           if (v.st === "hold" && act === "nobuy") continue;
-          const cfg = { ...cfgS, regime: c ? { mode: "auto", action: act, filters: [c.f] } : { mode: "off" } };
+          const cfg = { ...cfgS, ...(exit || {}), regime: c ? { mode: "auto", action: act, filters: [c.f] } : { mode: "off" } };
           const r = backtest(cfg, data, { from: start, sig, bearMap: c ? maps.get(c) : undefined, noBench: true });
           if (!r.metrics || r.equity.length < dates.length * 0.9) continue;
           const M = plan === "seal" ? partMetrics(r.equity, r.trades, dates[0], trainEnd) : r.metrics; // 封印中は前の7割だけで評価
@@ -857,7 +880,8 @@ $("exRun").onclick = async () => {
           const wins = ex.filter(x => x != null && x > 0.5).length; // 0.5ポイント以内の差は引き分け
           const sorted = ex.filter(x => x != null).sort((x, y) => x - y), median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
           const enough = v.st === "hold" ? M.trades >= 1 : M.roundTrips >= 3;
-          rows.push({ st: v.st, params: v.params, alt: v.alt, act, c, M, seg, ex, wins, median, enough });
+          rows.push({ st: v.st, params: v.params, alt: v.alt, act, c, M, seg, ex, wins, median, enough, exit });
+        }
         }
       }
     }
@@ -1002,7 +1026,7 @@ $("btNotion").onclick = async () => {
         `市場：${m === "JP" ? "日本株" : "米国株"}`, `銘柄：${syms}`, `戦略：${paramText(cfg)}`, `期間：${fmtD(first)}〜${fmtD(last)}`,
         `初期資金：${money(cfg.initialCash, m)}／売買単位：${cfg.lot}株／買う量：${sizeText(cfg, m)}`,
         `相場フィルター：${regimeText(cfg)}`,
-        `損切り：${cfg.slPct ? cfg.slPct + "%" : "なし"}／利確：${cfg.tpPct ? cfg.tpPct + "%" : "なし"}／手数料：${cfg.feePct}%／滑り：${cfg.slipPct}%`,
+        `損切り：${cfg.slPct ? cfg.slPct + "%" : "なし"}／利確：${cfg.tpPct ? cfg.tpPct + "%" : "なし"}${exitKey(cfg) ? "／" + exitLabel(cfg) : ""}／手数料：${cfg.feePct}%／滑り：${cfg.slipPct}%`,
         "約定：終値で判定し翌営業日の始値で約定（株ラボで計算）",
       ] },
       { type: "h", text: "成績" },
@@ -1075,7 +1099,7 @@ $("btToPaper").onclick = () => {
   $("nbCashLab").textContent = m === "JP" ? "仮想の資金（円）" : "仮想の資金（ドル）";
   $("nbCash").value = String(cfg.initialCash);
   $("nbSummary").textContent = `${m === "JP" ? "日本株" : "米国株"}／${paramText(cfg)}／${cfg.symbols.map(s => symLabel(m, s)).join("、")}`
-    + (cfg.slPct ? `／損切り${cfg.slPct}%` : "") + (cfg.tpPct ? `／利確${cfg.tpPct}%` : "");
+    + (cfg.slPct ? `／損切り${cfg.slPct}%` : "") + (cfg.tpPct ? `／利確${cfg.tpPct}%` : "") + (exitKey(cfg) ? `／${exitLabel(cfg)}` : "");
   $("nbErr").textContent = "";
   $("newBot").classList.remove("hidden");
 };
@@ -1228,7 +1252,7 @@ async function openBot(id) {
     <div class="card"><h2>設定</h2>
       <p class="hint" style="margin:0;line-height:1.8">${m === "JP" ? "日本株" : "米国株"}／${esc(paramText(cfg))}<br>
       銘柄：${cfg.symbols.map(s => esc(symLabel(m, s))).join("、")}<br>
-      売買単位 ${cfg.lot}株／買う量 ${esc(sizeText(cfg, m))}／損切り ${cfg.slPct || "なし"}${cfg.slPct ? "%" : ""}／利確 ${cfg.tpPct || "なし"}${cfg.tpPct ? "%" : ""}／手数料 ${cfg.feePct}%／滑り ${cfg.slipPct}%<br>
+      売買単位 ${cfg.lot}株／買う量 ${esc(sizeText(cfg, m))}／損切り ${cfg.slPct || "なし"}${cfg.slPct ? "%" : ""}／利確 ${cfg.tpPct || "なし"}${cfg.tpPct ? "%" : ""}${exitKey(cfg) ? "／" + esc(exitLabel(cfg)) : ""}／手数料 ${cfg.feePct}%／滑り ${cfg.slipPct}%<br>
       安全装置：1日${cfg.maxTradesPerDay}回まで・1日${cfg.maxDailyLossPct}%の損失で停止・最高値から${cfg.maxDrawdownPct}%下落で停止<br>
       開始 ${new Date(b.created_at).toLocaleDateString("ja-JP")}</p>
     </div>
