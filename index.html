@@ -310,9 +310,9 @@ ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--sof
             </div>
             <div class="row grid2">
               <div><label class="lab" for="btHold">日数で手じまい（日・0でなし）</label><input id="btHold" class="in num" inputmode="numeric" value="0"></div>
-              <div></div>
+              <div><label class="lab" for="btSigExit">戦略の売りサイン</label><select id="btSigExit" class="in"><option value="on">売りサインで売る</option><option value="off">売らない（上の売り方だけで降りる）</option></select></div>
             </div>
-            <p class="hint" style="margin:-6px 0 14px">トレイリング：買ってからの最高値（終値）から何%下がったら売るか。上昇には付いていき、崩れたら降ります。ATRストップ：同じく最高値から「1日の平均的な値動き（ATR・14日）の何倍」下がったら売るか。値動きの大きい銘柄でも同じ感覚で使えます。日数で手じまい：買って何営業日たったら売るか（逆張り向き）。どれも、売ったあとは最高値を抜けるか売りサインが出るまで買い直しません。</p>
+            <p class="hint" style="margin:-6px 0 14px">トレイリング：買ってからの最高値（終値）から何%下がったら売るか。上昇には付いていき、崩れたら降ります。ATRストップ：同じく最高値から「1日の平均的な値動き（ATR・14日）の何倍」下がったら売るか。値動きの大きい銘柄でも同じ感覚で使えます。日数で手じまい：買って何営業日たったら売るか（逆張り向き）。どれも、売ったあとは最高値を抜けるか売りサインが出るまで買い直しません。「売りサインで売らない」にすると、買いサインで入ったあとは上の売り方（や相場フィルター）でしか降りないので、大きな上昇に乗り続けやすくなります。売り方を1つも入れないと、ほぼ買って持ち続けるのと同じになります。</p>
             <div class="row grid2">
               <div><label class="lab" for="btSide">売買の向き</label><select id="btSide" class="in"><option value="long">買い（通常）</option><option value="short">空売り（下がると利益）</option></select></div>
               <div><label class="lab" for="btBorrow">貸株料など（年率%）</label><input id="btBorrow" class="in num" inputmode="decimal" value="1"></div>
@@ -342,7 +342,7 @@ ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--sof
         <label class="lab" for="exAct">相場フィルターで「弱気」の日の動き</label>
         <select id="exAct" class="in" style="margin-bottom:6px"><option value="exit">持ち株も売って待つ（下落を避ける）</option><option value="nobuy">新しく買わない（持ち株はそのまま）</option><option value="both">両方試す（時間が2倍かかります）</option></select>
         <label class="lab" for="exExit">売り方（戦略の売りサインに加えて）</label>
-        <select id="exExit" class="in" style="margin-bottom:6px"><option value="keep">細かい設定のまま</option><option value="trail">トレイリング10%</option><option value="atr">ATRの3倍</option><option value="hold">20日で手じまい</option><option value="all">全部試す（時間が4倍かかります）</option></select>
+        <select id="exExit" class="in" style="margin-bottom:6px"><option value="keep">細かい設定のまま</option><option value="trail">トレイリング10%</option><option value="atr">ATRの3倍</option><option value="hold">20日で手じまい</option><option value="trailOnly">トレイリング15%だけで降りる（売りサインでは売らない）</option><option value="atrOnly">ATRの3倍だけで降りる（売りサインでは売らない）</option><option value="all">全部試す（時間が6倍かかります）</option></select>
         <p class="hint" style="margin:0 0 12px">「買って持ち続ける＋相場フィルター」（ふだんは持ち、条件のときだけ降りる）と、主な戦略の日数を長めにした設定も一緒に試します。</p>
         <button class="btn ghost" id="exRun">自動で探す</button>
         <div id="exOut"></div>

@@ -23,7 +23,7 @@ export function backtest(cfgIn, data, opts = {}) {
   // 比べる相手は、レバレッジなしで買って持ち続けた場合（税金は同じ口座の条件で）
   // opts.benchSym があれば、その銘柄（指数ETFなど）を持ち続けた場合と比べる
   const bsyms = opts.benchSym && data[opts.benchSym]?.length ? [opts.benchSym] : cfg.symbols;
-  const bench = settle(runDays({ ...cfg, symbols: bsyms, strategy: "hold", params: {}, side: "long", slPct: 0, tpPct: 0, trailPct: 0, atrMult: 0, holdDays: 0, maxTradesPerDay: 100, trendMa: 0, sizeMode: "pct", maxPosPct: 100, lot: bsyms === cfg.symbols ? cfg.lot : 1, lev: 1, regime: { mode: "off" } }, start(), data, { applyHalts: false, toDate: opts.to || null }));
+  const bench = settle(runDays({ ...cfg, symbols: bsyms, strategy: "hold", params: {}, side: "long", slPct: 0, tpPct: 0, trailPct: 0, atrMult: 0, holdDays: 0, sigExit: true, maxTradesPerDay: 100, trendMa: 0, sizeMode: "pct", maxPosPct: 100, lot: bsyms === cfg.symbols ? cfg.lot : 1, lev: 1, regime: { mode: "off" } }, start(), data, { applyHalts: false, toDate: opts.to || null }));
   return { ...out, bench: { equity: bench.equity, taxTotal: bench.taxTotal, metrics: metrics(bench.equity, bench.trades, cfg.initialCash) } };
 }
 

@@ -301,7 +301,7 @@ function readCfg() {
   const n = id => Number(String($(id).value).replace(/[,\s]/g, ""));
   return normalizeCfg({
     strategy, params, symbols: parseSyms($("btSymbols").value),
-    initialCash: n("btCash"), lot: n("btLot"), sizeMode: $("btSize").value, sizeVal: $("btSize").value === "pct" ? 0 : n("btSizeVal"), slPct: n("btSl"), tpPct: n("btTp"), trailPct: n("btTrail"), atrMult: n("btAtr"), holdDays: n("btHold"),
+    initialCash: n("btCash"), lot: n("btLot"), sizeMode: $("btSize").value, sizeVal: $("btSize").value === "pct" ? 0 : n("btSizeVal"), slPct: n("btSl"), tpPct: n("btTp"), trailPct: n("btTrail"), atrMult: n("btAtr"), holdDays: n("btHold"), sigExit: $("btSigExit").value !== "off",
     feePct: n("btFee"), slipPct: n("btSlip"), maxPosPct: $("btSize").value === "pct" ? n("btSizeVal") : 100, trendMa: n("btTrend"),
     side: $("btSide").value, borrowPct: n("btBorrow"),
     taxPct: { tokutei: 20.315, nisa: 0, none: 0 }[$("btAcct").value] ?? 0, lev: Number($("btLev").value) || 1, levCostPct: n("btLevCost"),
@@ -365,7 +365,7 @@ $("btRun").onclick = async () => {
 };
 
 /* ---------- フォームの保存・呼び出し・クリア ---------- */
-const FORM_IDS = ["btBench", "btAcct", "btLev", "btLevCost", "btSymbols", "btStrategy", "btFearSym", "btRgAct", "btCash", "btLot", "btSize", "btSizeVal", "btSl", "btTp", "btTrail", "btAtr", "btHold", "btSide", "btBorrow", "btTrend", "btFee", "btSlip"];
+const FORM_IDS = ["btBench", "btAcct", "btLev", "btLevCost", "btSymbols", "btStrategy", "btFearSym", "btRgAct", "btCash", "btLot", "btSize", "btSizeVal", "btSl", "btTp", "btTrail", "btAtr", "btHold", "btSigExit", "btSide", "btBorrow", "btTrend", "btFee", "btSlip"];
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* 保存できなくても動く */ } } };
 function getForm() {
   const f = { market, period, params: {}, rg: rgRows.map(r => ({ preset: r.preset, role: r.role, val: r.val })) };
@@ -390,7 +390,7 @@ function setForm(f) {
 }
 const saveForm = () => store.set("st-form", getForm());
 function clearForm() {
-  setForm({ market, period: 2, btBench: "index", btAcct: "tokutei", btLev: "1", btLevCost: "1", btStrategy: "sma", btRgAct: "nobuy", btSize: "pct", btSl: "0", btTp: "0", btTrail: "0", btAtr: "0", btHold: "0", btSide: "long", btBorrow: "1", btTrend: "0", btFee: "0", btSlip: "0.1" });
+  setForm({ market, period: 2, btBench: "index", btAcct: "tokutei", btLev: "1", btLevCost: "1", btStrategy: "sma", btRgAct: "nobuy", btSize: "pct", btSl: "0", btTp: "0", btTrail: "0", btAtr: "0", btHold: "0", btSigExit: "on", btSide: "long", btBorrow: "1", btTrend: "0", btFee: "0", btSlip: "0.1" });
   $("btErr").textContent = ""; $("exOut").innerHTML = "";
   saveForm(); toast("設定をクリアしました");
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -425,16 +425,16 @@ async function addBench(m, data, from) {
 }
 
 /* ---------- 売り方（トレイリング・ATR・日数） ---------- */
-const EXIT0 = { trailPct: 0, atrMult: 0, holdDays: 0 };
-const EX_EXITS = { trail: { ...EXIT0, trailPct: 10 }, atr: { ...EXIT0, atrMult: 3 }, hold: { ...EXIT0, holdDays: 20 } };
+const EXIT0 = { trailPct: 0, atrMult: 0, holdDays: 0, sigExit: true };
+const EX_EXITS = { trail: { ...EXIT0, trailPct: 10 }, atr: { ...EXIT0, atrMult: 3 }, hold: { ...EXIT0, holdDays: 20 }, trailOnly: { ...EXIT0, trailPct: 15, sigExit: false }, atrOnly: { ...EXIT0, atrMult: 3, sigExit: false } };
 // 数値を詰めるときに試す売り方の数値
 const EXIT_GRID = { trailPct: [5, 8, 10, 15, 20, 25], atrMult: [2, 2.5, 3, 4, 5], holdDays: [5, 10, 20, 40, 60] };
 const exitKey = e => e && Object.keys(EXIT_GRID).find(k => e[k] > 0);
-const exitLabel = e => !e ? "" : [e.trailPct > 0 ? `トレイリング${e.trailPct}%` : "", e.atrMult > 0 ? `ATRの${e.atrMult}倍` : "", e.holdDays > 0 ? `${e.holdDays}日で手じまい` : ""].filter(Boolean).join("・");
+const exitLabel = e => !e ? "" : [e.trailPct > 0 ? `トレイリング${e.trailPct}%` : "", e.atrMult > 0 ? `ATRの${e.atrMult}倍` : "", e.holdDays > 0 ? `${e.holdDays}日で手じまい` : "", e.sigExit === false ? "売りサインでは売らない" : ""].filter(Boolean).join("・");
 // 売り方を、数値を変えて試す一覧にする（戦略の数値は固定）
-const exitGrid = e => { const k = exitKey(e); return k ? EXIT_GRID[k].map(v => ({ ...EXIT0, [k]: v })) : []; };
+const exitGrid = e => { const k = exitKey(e); return k ? EXIT_GRID[k].map(v => ({ ...EXIT0, sigExit: e.sigExit !== false, [k]: v })) : []; };
 // 細かい設定の欄に売り方を入れる（exit がなければ何もしない）
-function applyExit(e) { if (!e) return; $("btTrail").value = e.trailPct || 0; $("btAtr").value = e.atrMult || 0; $("btHold").value = e.holdDays || 0; }
+function applyExit(e) { if (!e) return; $("btTrail").value = e.trailPct || 0; $("btAtr").value = e.atrMult || 0; $("btHold").value = e.holdDays || 0; $("btSigExit").value = e.sigExit === false ? "off" : "on"; }
 
 /* ---------- 自動探索の結果（優先する見方で並べかえる） ---------- */
 let exState = null, exAll = [];
@@ -853,7 +853,7 @@ $("exRun").onclick = async () => {
       for (const v of EX_VARIANTS[st] || []) variants.push({ st, params: v, alt: true });
     }
     const acts = $("exAct").value === "both" ? ["exit", "nobuy"] : [$("exAct").value];
-    const xv = $("exExit").value, exits = xv === "all" ? [null, EX_EXITS.trail, EX_EXITS.atr, EX_EXITS.hold] : [EX_EXITS[xv] || null];
+    const xv = $("exExit").value, exits = xv === "all" ? [null, EX_EXITS.trail, EX_EXITS.atr, EX_EXITS.hold, EX_EXITS.trailOnly, EX_EXITS.atrOnly] : [EX_EXITS[xv] || null];
     // 相場フィルターの判定は、条件ごとに1回だけ計算しておく
     const allDates = [...new Set(ok.flatMap(s => data[s].map(b => b.d)))].sort();
     const maps = new Map(filters.filter(Boolean).map(c => [c, regimeMap({ ...cfg0, regime: { mode: "auto", filters: [c.f] } }, data, allDates)]));
@@ -867,6 +867,7 @@ $("exRun").onclick = async () => {
         for (const exit of exits) {
         // 買い持ちでフィルターなし・売り方なしは比べる相手と同じなので、レバレッジがあるときだけ試す
         if (v.st === "hold" && !c && !exitKey(exit || cfg0) && !(base.lev > 1)) continue;
+        if (v.st === "hold" && exit?.sigExit === false) continue; // 買い持ちには売りサインがないので同じ結果になる
         for (const act of c ? acts : ["exit"]) {
           // 買い持ち＋「新しく買わない」は、一度買ったら売らないので試さない
           if (v.st === "hold" && act === "nobuy") continue;

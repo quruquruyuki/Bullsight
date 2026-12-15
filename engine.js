@@ -326,6 +326,7 @@ export const DEFAULT_CFG = {
   atrMult: 0,          // ATRストップ（買ってからの最高値から ATR の何倍下がったら売るか。0=なし）
   atrN: 14,            // ATRストップで使う ATR の日数
   holdDays: 0,         // 日数で手じまい（買ってから何営業日たったら売るか。0=なし）
+  sigExit: true,       // 戦略の売りサインで売るか（false＝売りサインは無視し、損切り・トレイリングなどの売り方だけで降りる）
   maxPosPct: 100,      // 1銘柄に使う上限（資産に対する%。銘柄数で等分した値と小さい方を使う）
   maxTradesPerDay: 4,  // 1日の約定回数の上限
   maxDailyLossPct: 5,  // 1日でこれ以上資産が減ったら停止（%）
@@ -373,6 +374,7 @@ export function normalizeCfg(c) {
     atrMult: num(cfg.atrMult, 0, 20, 0),
     atrN: Math.round(num(cfg.atrN, 2, 100, 14)),
     holdDays: Math.round(num(cfg.holdDays, 0, 2000, 0)),
+    sigExit: cfg.sigExit !== false,
     maxPosPct: num(cfg.maxPosPct, 1, 100, 100),
     maxTradesPerDay: Math.round(num(cfg.maxTradesPerDay, 1, 100, 4)),
     maxDailyLossPct: num(cfg.maxDailyLossPct, 0, 100, 5),
@@ -1321,7 +1323,7 @@ export function runDays(cfgIn, stateIn, data, opts = {}) {
           else if (cfg.atrMult > 0 && ia > 0 && back >= ia * cfg.atrMult) reason = "ATRストップ";
           else if (cfg.holdDays > 0 && ie != null && i - ie >= cfg.holdDays) reason = "日数で手じまい";
           else if (rgOn && rg.action === "exit" && (p.short ? !bear : bear)) reason = "相場フィルター";
-          else if (!want) reason = p.short ? "買い戻しシグナル" : "売りシグナル";
+          else if (!want && cfg.sigExit) reason = p.short ? "買い戻しシグナル" : "売りシグナル";
           if (reason && !has(false)) {
             st.pending.push({ symbol: s, side: p.short ? "buy" : "sell", open: false, reason, signalDate: D });
             // 損切り・利確などのあとは、シグナルが一度消えるまで入り直さない。
