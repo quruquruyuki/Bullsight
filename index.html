@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f5f4ef">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -203,6 +203,9 @@ h3.sub{font-size:14px;margin:6px 0 6px}
 ol.steps{margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.75}
 ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--soft);padding:1px 5px;border-radius:4px}
 </style>
+<!-- 画面の拡大を止める（2本指・ダブルタップ・入力時の自動拡大） -->
+<style>html,body{touch-action:manipulation}input,textarea,select{font-size:16px !important}</style>
+<script>["gesturestart","gesturechange"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));</script>
 </head>
 <body>
 <main>
