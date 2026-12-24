@@ -6,7 +6,7 @@
 - 画面：GitHub Pages（`index.html` / `app.js`）
 - 売買エンジン：`engine.js`（バックテストと模擬取引で同じコードを使う。Edge Function の `engine.js` は、この engine.js を jsDelivr 経由でコミット固定で読み込むだけ。エンジンを変えたら push → そのコミット番号に書きかえて関数をデプロイ）／`research.js`（バックテストの集計と総当たり。画面だけで使う）
 - データ・模擬取引：Supabase（「quruquruyuki's Project」に同居。テーブルは `st_` で始まる）
-- Edge Function：`stock-trader`（`supabase/functions/stock-trader/`）、`stock-events`（持ち株カレンダー。`supabase/functions/stock-events/`）
+- Edge Function：`stock-trader`（`supabase/functions/stock-trader/`）、`stock-events`（持ち株カレンダー。`supabase/functions/stock-events/`）、`stock-news`（持ち株ニュースの朝まとめ。`supabase/functions/stock-news/`）
 - 自動実行：pg_cron で平日 18:10（日本株の引け後）と翌朝 8:10（米国株の引け後）に全ボットを進める
   - 実行のたびに株価を取り直す（15分以内に取得済みなら使い回す）。複数銘柄のボットは、全銘柄の株価がそろった日までしか進めない（遅れて届いた銘柄の売買を取りこぼさないため）。7日以上新しい株価がない銘柄は待たない
   - 恐怖指数（VIX・日経平均VI）も毎回取り直す（週末のまとめ通知は、値の日付も表示）
@@ -71,3 +71,11 @@ Supabase → Edge Functions → Secrets に登録する。
 - 日本の投資信託：データ源がないので、並べるだけ（値動き・分配金・決算日は取れない）
 - 大きく動いた日：株ラボの株価（`st_prices`）で前の日から3%以上。画面で3・5・8%を選ぶ。株価は関数 `stock-trader` の `bars` で取り込む
 - 模擬取引：`st_trades` の約定をカレンダーに重ね、月ごとの資産の増減を出す
+
+## 持ち株ニュースの朝まとめ（「持ち株」タブのいちばん上）
+毎朝8:00（JST、pg_cron `stock-news-morning-0800`）に、持ち株（`st_holdings`）と動いている模擬取引ボットの銘柄について、前の30時間に出た会社の発表を集め、良い材料か悪い材料かと前の日の値動きを添えて並べる。入力は増えない。見るだけ。
+- 画面：`news.js`。表：`st_news`（1日1行、30日分。書き込みは関数 `stock-news` だけ）。最後に動いた時刻は共通設定の `stock-trader/news_run`（見回り app-monitor が30時間以上あくと知らせる）
+- 日本株：TDnet の適時開示（非公式の無料API「やのしん TDnet WEB-API」経由。表題とPDFへのリンク）。新聞などのニュース記事は、規約上自動で集められる無料の元がないので取らない。前の日の値動きは J-Quants 無料プランが12週間遅れのため出せない
+- 米国株：SEC EDGAR の提出書類（8-K＝決算・重要な発表、10-Q・10-K など）。8-K は発表文（Exhibit 99）の頭も読んで判定に使う。Tiingo のニュースAPIは無料プランでは使えない（403）。前の日の値動きは Tiingo の日足
+- 判定：AI（共通設定 `stock-trader/news_model`、初期値 `claude-haiku-5-5`）。画面で「AIで判定する」を切ると、言葉（上方修正・減配など）だけの無料の判定。AIの料金は1回1円未満の目安で、実額は画面に出る
+- 確かめ：`x-cron-key` を付けて `{"action":"preview","symbols":[...],"hours":N}` で、保存しないで組み立てを見られる

@@ -1399,6 +1399,7 @@ function switchView(v) {
   if (v === "vPaper") loadBots();
   if (v === "vMkt") loadMarket();
   if (v === "vCal") import("./events.js").then(m => m.show()).catch(e => toast("持ち株の画面を開けませんでした：" + e.message));
+  if (v === "vCal") import("./news.js").then(m => m.show()).catch(e => toast("持ち株ニュースを開けませんでした：" + e.message));
   if (v === "vSet") { loadStatus(); pushRefresh().catch(() => {}); }
   window.scrollTo(0, 0);
 }

@@ -246,6 +246,17 @@ ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--sof
 .evst.ok{color:var(--up)}.evst.warn{color:var(--warn)}.evst.ng{color:var(--dn)}
 .evact{display:flex;gap:14px}.evact .linkbtn{margin-top:6px}
 .evform{border-top:1px solid var(--line);margin-top:10px;padding-top:12px}
+.nwsum{font-size:14px;margin:4px 0 2px}
+.nwdays{display:flex;gap:4px;overflow-x:auto}.nwdays button{border:1px solid var(--line);background:none;border-radius:999px;padding:3px 9px;font-size:12px;color:var(--mu);white-space:nowrap}.nwdays button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.nwchk{display:flex;gap:6px;align-items:center;font-size:13px;margin:8px 0}
+.nwg{border-top:1px solid var(--line);padding:10px 0}
+.nwgh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.nwgh small{display:block;font-size:11px}
+.nwp{text-align:right}.nwp small{display:block;font-size:11px}.nwmv{font-weight:600}
+.nwi{display:flex;gap:9px;align-items:flex-start;padding:7px 0 0}
+.nwj{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--soft);color:var(--mu)}
+.nwj.good{background:#e3f1ea;color:var(--up)}.nwj.bad{background:#fbe9e6;color:var(--dn)}
+.nwt{min-width:0}.nwt b{display:block;font-size:14px;font-weight:600;line-height:1.45}.nwt small{display:block;font-size:12px;line-height:1.45;overflow-wrap:anywhere}.nwt a{color:var(--ink)}
+.nwai{border-top:1px solid var(--soft);margin-top:12px;padding-top:4px}
 </style>
 <!-- 画面の拡大を止める（2本指・ダブルタップ・入力時の自動拡大） -->
 <style>html,body{touch-action:manipulation}input,textarea,select{font-size:16px !important}</style>
@@ -468,6 +479,7 @@ ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--sof
 
     <!-- 持ち株カレンダー -->
     <div id="vCal" class="hidden">
+      <div id="nwBody"></div>
       <div id="evBody"><div class="card empty"><span class="spin"></span>読み込み中…</div></div>
     </div>
 
