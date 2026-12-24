@@ -257,6 +257,59 @@ ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--sof
 .nwj.good{background:#e3f1ea;color:var(--up)}.nwj.bad{background:#fbe9e6;color:var(--dn)}
 .nwt{min-width:0}.nwt b{display:block;font-size:14px;font-weight:600;line-height:1.45}.nwt small{display:block;font-size:12px;line-height:1.45;overflow-wrap:anywhere}.nwt a{color:var(--ink)}
 .nwai{border-top:1px solid var(--soft);margin-top:12px;padding-top:4px}
+
+/* ページの見出し・タブの中の切り替え */
+.pagehead{margin:-4px 2px 14px}
+.pagehead h2{font-family:var(--head);font-size:20px;font-weight:700;margin:0;letter-spacing:.02em}
+.pagehead p{font-size:12px;color:var(--mu);margin:3px 0 0;line-height:1.5}
+.subseg{margin:0 0 14px}
+.setgrp{font-size:11px;font-weight:600;letter-spacing:.1em;color:var(--mu);margin:18px 4px 8px}
+.pagehead + .setgrp{margin-top:0}
+.h3{font-size:14px;font-weight:700;margin:14px 0 4px}
+.h3:first-child{margin-top:0}
+
+/* 銘柄の健康診断 */
+.hlqrow{display:flex;gap:8px}.hlqrow .in{flex:1}.hlqrow .btn{width:auto;flex:none;padding:0 18px}
+.hlsugg{border:1px solid var(--line);border-radius:12px;margin-top:6px;overflow:hidden;background:var(--card)}
+.hlsugg button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--soft);background:none;padding:10px 12px;font-size:14px}
+.hlsugg button:first-child{border-top:0}
+.hlsugg b{font-family:var(--mono);font-weight:600;margin-right:8px}
+.hlsugg small{display:block;color:var(--mu);font-size:11px;margin-top:2px}
+.hlhead{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px}
+.hlhead b{display:block;font-family:var(--head);font-size:17px;line-height:1.35}
+.hlhead small{display:block;color:var(--mu);font-size:12px;margin-top:2px}
+.hlno{font-size:14px;line-height:1.7;margin:4px 0 0}
+.hlweak{background:#fbf3e3;color:#6d4c0e;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6}
+.hlweak b{display:inline-block;font-size:11px;letter-spacing:.06em;background:#f1dfb9;border-radius:999px;padding:1px 8px;margin-right:8px;vertical-align:1px}
+.hlradar{display:block;width:100%;max-width:360px;margin:6px auto 0}
+.hlgrid{fill:none;stroke:var(--line);stroke-width:1}.hlgrid.out{stroke:#cfccc2}
+.hlshape{fill:rgba(15,92,71,.16);stroke:var(--acc);stroke-width:2;stroke-linejoin:round}
+.hldot{fill:var(--acc)}
+.hllab{font-size:13px;font-weight:600;fill:var(--ink)}
+.hlsc{font-family:var(--mono);font-size:12px;font-weight:600;fill:var(--mu)}
+.hlsc.good{fill:var(--up)}.hlsc.mid{fill:var(--warn)}.hlsc.low{fill:var(--dn)}
+.hltotal{text-align:center;font-size:13px;margin:0 0 12px}.hltotal b{font-size:18px}
+.hlkpi{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.hlkpi div{background:var(--soft);border-radius:10px;padding:8px 10px;min-width:0}
+.hlkpi small{display:block;font-size:11px;color:var(--mu)}
+.hlkpi b{display:block;font-size:15px;margin-top:2px}
+.hlkpi em{display:block;font-style:normal;font-size:10px;color:var(--mu);margin-top:2px;line-height:1.3}
+.hlax{border-top:1px solid var(--soft)}
+.hlax:first-of-type{border-top:0}
+.hlax summary{display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer;list-style:none}
+.hlax summary::-webkit-details-marker{display:none}
+.hlax summary::after{content:"＋";margin-left:auto;color:var(--mu);font-size:13px}
+.hlax[open] summary::after{content:"－"}
+.hlpill{flex:none;width:44px;text-align:center;font-family:var(--mono);font-weight:600;font-size:14px;border-radius:10px;padding:6px 0;background:var(--soft);color:var(--mu)}
+.hlpill.good{background:#e3f1ea;color:var(--up)}.hlpill.mid{background:#f7edd6;color:var(--warn)}.hlpill.low{background:#fbe9e6;color:var(--dn)}
+.hlaxt b{display:block;font-size:15px}.hlaxt small{display:block;font-size:11px;color:var(--mu)}
+.hlck{list-style:none;margin:0 0 10px;padding:0 0 0 56px}
+.hlck li{display:flex;gap:8px;align-items:baseline;font-size:13px;padding:4px 0;line-height:1.45}
+.hlck i{flex:none;width:14px;font-style:normal;font-weight:700}
+.hlck li.y i{color:var(--up)}.hlck li.n i{color:var(--dn)}.hlck li.na{color:var(--mu)}
+.hlck span{flex:1;min-width:0}.hlck em{font-style:normal;font-size:12px;white-space:nowrap;color:var(--mu)}
+.hlser td,.hlser th{font-size:12px}
+.hlnotes{margin:12px 0 0;padding-left:18px;font-size:12px;color:var(--mu);line-height:1.6}
 </style>
 <!-- 画面の拡大を止める（2本指・ダブルタップ・入力時の自動拡大） -->
 <style>html,body{touch-action:manipulation}input,textarea,select{font-size:16px !important}</style>
@@ -284,6 +337,7 @@ ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--sof
 
     <!-- 検証（バックテスト） -->
     <div id="vBT">
+      <div class="pagehead"><h2>検証</h2><p>売買のルールを過去の株価で試して、成績を比べます</p></div>
       <div class="fbar">
         <button id="histBtn" class="chipbtn">最近の検証</button>
         <button id="btClear" class="chipbtn">設定をクリア</button>
@@ -449,6 +503,7 @@ ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--sof
 
     <!-- 模擬取引 -->
     <div id="vPaper" class="hidden">
+      <div class="pagehead"><h2>模擬取引</h2><p>仮想のお金で、検証した戦略を毎日自動で売買します</p></div>
       <div class="banner">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
         <div>仮想のお金で売買します。実際の証券口座には一切注文を出しません。毎営業日の引け後に自動で更新されます。</div>
@@ -465,26 +520,35 @@ ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--sof
       <button class="btn danger" id="stopAll" style="margin-top:6px">すべてのボットを停止</button>
     </div>
 
-    <!-- 市況 -->
-    <div id="vMkt" class="hidden">
-      <div id="mktBody"><div class="card empty"><span class="spin"></span>読み込み中…</div></div>
-      <div class="card">
-        <h2>外部の情報</h2>
-        <a class="ext" href="https://www.cmegroup.com/ja/markets/interest-rates/cme-fedwatch-tool.html" target="_blank" rel="noopener"><b>CME FedWatch</b><span>米国の利下げ・利上げの織り込み（FOMCごとの確率）</span></a>
-        <a class="ext" href="https://jp.investing.com/economic-calendar" target="_blank" rel="noopener"><b>経済指標カレンダー</b><span>雇用統計・CPIなど、相場が動きやすい日の確認</span></a>
-        <a class="ext" href="https://www.reuters.com/jp/markets/" target="_blank" rel="noopener"><b>ロイター マーケット</b><span>ニュースで背景を読む</span></a>
-        <p class="hint">見たうえで相場感を変えたいときは、模擬取引のボットの「相場感（市況）」で強気・弱気に切り替えられます。</p>
-      </div>
-    </div>
-
-    <!-- 持ち株カレンダー -->
+    <!-- 持ち株（ニュースの朝まとめ・カレンダー） -->
     <div id="vCal" class="hidden">
+      <div class="pagehead"><h2>持ち株</h2><p>けさのニュースと、配当・決算・値動きのカレンダー</p></div>
       <div id="nwBody"></div>
       <div id="evBody"><div class="card empty"><span class="spin"></span>読み込み中…</div></div>
     </div>
 
+    <!-- 調べる（銘柄の健康診断・市況） -->
+    <div id="vLook" class="hidden">
+      <div class="pagehead"><h2>調べる</h2><p>気になる銘柄の中身と、相場全体のようすを見ます</p></div>
+      <div class="seg subseg" id="lkSeg"><button data-v="hl" class="on">銘柄の健康診断</button><button data-v="mkt">市況</button></div>
+      <div id="lkHl"><div id="hlBody"><div class="card empty"><span class="spin"></span>読み込み中…</div></div></div>
+      <div id="vMkt" class="hidden">
+        <div id="mktBody"><div class="card empty"><span class="spin"></span>読み込み中…</div></div>
+        <div class="card">
+          <h2>外部の情報</h2>
+          <a class="ext" href="https://www.cmegroup.com/ja/markets/interest-rates/cme-fedwatch-tool.html" target="_blank" rel="noopener"><b>CME FedWatch</b><span>米国の利下げ・利上げの織り込み（FOMCごとの確率）</span></a>
+          <a class="ext" href="https://jp.investing.com/economic-calendar" target="_blank" rel="noopener"><b>経済指標カレンダー</b><span>雇用統計・CPIなど、相場が動きやすい日の確認</span></a>
+          <a class="ext" href="https://www.reuters.com/jp/markets/" target="_blank" rel="noopener"><b>ロイター マーケット</b><span>ニュースで背景を読む</span></a>
+          <p class="hint">見たうえで相場感を変えたいときは、模擬取引のボットの「相場感（市況）」で強気・弱気に切り替えられます。</p>
+        </div>
+      </div>
+    </div>
+
+
     <!-- 設定 -->
     <div id="vSet" class="hidden">
+      <div class="pagehead"><h2>設定</h2><p>通知・データの接続・アカウント</p></div>
+      <p class="setgrp">お知らせ</p>
       <div class="card">
         <h2>通知</h2>
         <p class="hint" style="margin:0 0 12px">模擬取引で約定したとき、次の営業日の注文が出たとき、安全装置で止まったときに、この端末に通知します。iPhoneは、ホーム画面に追加したアプリから開いてオンにしてください。</p>
@@ -498,28 +562,28 @@ ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--sof
         <p class="hint" id="nwSetState" style="margin:0 0 8px"></p>
         <p class="hint" style="margin:0">オンにすると、持ち株と動いている模擬取引の銘柄の発表を毎朝集めて、持ち株タブのいちばん上に並べます。悪い材料があった朝は、上の「通知」をオンにした端末に知らせます。良い・悪いをAIで判定するときは1回1円未満の料金がかかります（持ち株タブで切り替え）。</p>
       </div>
+      <p class="setgrp">データ</p>
       <div class="card">
         <h2>株価データの接続</h2>
         <div id="keyStatus"><div class="empty"><span class="spin"></span>確認中…</div></div>
-      </div>
-      <div class="card">
-        <h2>日本株：J-Quants（JPX公式）</h2>
+        <details class="more"><summary>接続のしかた（はじめて設定するとき）</summary><div class="body">
+        <h3 class="h3">日本株：J-Quants（JPX公式）</h3>
         <ol class="steps">
           <li>J-Quants（jpx-jquants.com）でユーザー登録し、プランを選ぶ（無料プランから可）</li>
           <li>ダッシュボードの「設定 → APIキー」でAPIキーを発行</li>
           <li>Supabase → Edge Functions → Secrets に <code>JQUANTS_API_KEY</code> として登録</li>
         </ol>
         <p class="hint">無料プランは過去2年分・12週間遅れのデータです。バックテストは無料で試せます。模擬取引を「今日の株価」で回すにはライトプラン（月1,650円）以上が必要です（無料プランでも12週間遅れで模擬取引は進みます）。</p>
-      </div>
-      <div class="card">
-        <h2>米国株：Tiingo</h2>
+        <h3 class="h3">米国株：Tiingo</h3>
         <ol class="steps">
           <li>Tiingo（tiingo.com）で無料アカウントを作る</li>
           <li>アカウント設定の「API → Token」でトークンをコピー</li>
           <li>Supabase → Edge Functions → Secrets に <code>TIINGO_API_KEY</code> として登録</li>
         </ol>
-        <p class="hint">無料プランで長期の日足データが取れます（個人利用）。</p>
+        <p class="hint">無料プランで長期の日足データが取れます（個人利用）。銘柄の健康診断の米国株の決算は、米国政府の公開データ（SEC EDGAR）から取るので設定はいりません。</p>
+        </div></details>
       </div>
+      <p class="setgrp">アカウント</p>
       <div class="card">
         <h2>アカウント</h2>
         <p class="hint" id="whoami" style="margin:0 0 12px"></p>
@@ -532,8 +596,8 @@ ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--sof
 <nav class="tabs hidden" id="tabs">
   <button data-v="vBT" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/></svg>検証</button>
   <button data-v="vPaper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/></svg>模擬取引</button>
-  <button data-v="vMkt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 4 16 3-8h6"/></svg>市況</button>
   <button data-v="vCal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="8.5" cy="15" r="1"/><circle cx="15.5" cy="15" r="1"/></svg>持ち株</button>
+  <button data-v="vLook"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/><path d="M8.2 11.4h1.6l1-2.2 1.4 4.4 1-2.2h1.4"/></svg>調べる</button>
   <button data-v="vSet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button>
 </nav>
 

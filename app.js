@@ -1393,11 +1393,22 @@ async function loadStatus() {
 }
 
 /* ---------- 画面切り替え ---------- */
+// タブ：検証・模擬取引・持ち株・調べる（銘柄の健康診断／市況）・設定
+let lookSub = store.get("st-look", "hl");
+function showLook(sub) {
+  lookSub = sub === "mkt" ? "mkt" : "hl"; store.set("st-look", lookSub);
+  [...$("lkSeg").children].forEach(b => b.classList.toggle("on", b.dataset.v === lookSub));
+  $("lkHl").classList.toggle("hidden", lookSub !== "hl");
+  $("vMkt").classList.toggle("hidden", lookSub !== "mkt");
+  if (lookSub === "mkt") loadMarket();
+  else import("./health.js").then(m => m.show()).catch(e => toast("健康診断の画面を開けませんでした：" + e.message));
+}
 function switchView(v) {
-  ["vBT", "vPaper", "vMkt", "vCal", "vSet"].forEach(x => $(x).classList.toggle("hidden", x !== v));
+  if (v === "vMkt") { v = "vLook"; lookSub = "mkt"; }
+  ["vBT", "vPaper", "vCal", "vLook", "vSet"].forEach(x => $(x).classList.toggle("hidden", x !== v));
   [...$("tabs").children].forEach(b => b.classList.toggle("on", b.dataset.v === v));
   if (v === "vPaper") loadBots();
-  if (v === "vMkt") loadMarket();
+  if (v === "vLook") showLook(lookSub);
   if (v === "vCal") import("./events.js").then(m => m.show()).catch(e => toast("持ち株の画面を開けませんでした：" + e.message));
   if (v === "vCal") import("./news.js").then(m => m.show()).catch(e => toast("持ち株ニュースを開けませんでした：" + e.message));
   if (v === "vSet") { loadStatus(); pushRefresh().catch(() => {}); }
@@ -1405,6 +1416,14 @@ function switchView(v) {
   window.scrollTo(0, 0);
 }
 $("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) switchView(b.dataset.v); });
+$("lkSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) showLook(b.dataset.v); });
+// 健康診断から「この銘柄を検証する」：検証タブの銘柄に入れて開く（ほかの設定はそのまま）
+function goBacktest(m, sym) {
+  if (m !== market) { [...$("btMarket").children].forEach(x => x.classList.toggle("on", x.dataset.v === m)); $("btSymbols").value = ""; setMarket(m); renderRecent(); }
+  $("btSymbols").value = sym; saveForm();
+  switchView("vBT");
+  toast(`${sym} を検証の銘柄に入れました`);
+}
 
 /* ---------- auth ---------- */
 $("authForm").onsubmit = async e => {
@@ -1417,7 +1436,7 @@ $("authForm").onsubmit = async e => {
 $("logout").onclick = () => sb.auth.signOut();
 
 // 持ち株カレンダー（events.js）と共用
-window.__st = { sb, toast, esc };
+window.__st = { sb, toast, esc, goBacktest };
 
 let authReady = false;
 sb.auth.onAuthStateChange((_ev, session) => {
@@ -1427,7 +1446,7 @@ sb.auth.onAuthStateChange((_ev, session) => {
   $("auth").classList.toggle("hidden", !!user);
   $("app").classList.toggle("hidden", !user);
   $("tabs").classList.toggle("hidden", !user);
-  if (user) { $("whoami").textContent = `${user.email} でログイン中`; if (location.hash === "#paper") switchView("vPaper"); if (location.hash === "#cal") switchView("vCal"); }
+  if (user) { $("whoami").textContent = `${user.email} でログイン中`; const h = location.hash; if (h === "#paper") switchView("vPaper"); if (h === "#cal") switchView("vCal"); if (h === "#look" || h === "#health") { lookSub = "hl"; switchView("vLook"); } if (h === "#mkt") switchView("vMkt"); }
 });
 
 /* ---------- 初期化 ---------- */

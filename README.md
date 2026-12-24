@@ -6,7 +6,8 @@
 - 画面：GitHub Pages（`index.html` / `app.js`）
 - 売買エンジン：`engine.js`（バックテストと模擬取引で同じコードを使う。Edge Function の `engine.js` は、この engine.js を jsDelivr 経由でコミット固定で読み込むだけ。エンジンを変えたら push → そのコミット番号に書きかえて関数をデプロイ）／`research.js`（バックテストの集計と総当たり。画面だけで使う）
 - データ・模擬取引：Supabase（「quruquruyuki's Project」に同居。テーブルは `st_` で始まる）
-- Edge Function：`stock-trader`（`supabase/functions/stock-trader/`）、`stock-events`（持ち株カレンダー。`supabase/functions/stock-events/`）、`stock-news`（持ち株ニュースの朝まとめ。`supabase/functions/stock-news/`）
+- Edge Function：`stock-trader`（`supabase/functions/stock-trader/`）、`stock-events`（持ち株カレンダー。`supabase/functions/stock-events/`）、`stock-news`（持ち株ニュースの朝まとめ。`supabase/functions/stock-news/`）、`stock-health`（銘柄の健康診断。`supabase/functions/stock-health/`）
+- タブ：検証／模擬取引／持ち株（朝まとめ・カレンダー）／調べる（銘柄の健康診断・市況）／設定。`#paper` `#cal` `#look` `#mkt` で直接開ける
 - 自動実行：pg_cron で平日 18:10（日本株の引け後）と翌朝 8:10（米国株の引け後）に全ボットを進める
   - 実行のたびに株価を取り直す（15分以内に取得済みなら使い回す）。複数銘柄のボットは、全銘柄の株価がそろった日までしか進めない（遅れて届いた銘柄の売買を取りこぼさないため）。7日以上新しい株価がない銘柄は待たない
   - 恐怖指数（VIX・日経平均VI）も毎回取り直す（週末のまとめ通知は、値の日付も表示）
@@ -80,3 +81,13 @@ Supabase → Edge Functions → Secrets に登録する。
 - 判定：AI（共通設定 `stock-trader/news_model`、初期値 `claude-haiku-5-5`）。画面で「AIで判定する」を切ると、言葉（上方修正・減配など）だけの無料の判定。AIの料金は1回1円未満の目安で、実額は画面に出る
 - 通知：毎朝の自動実行で悪い材料が1件以上あった日だけ、株ラボの通知（設定タブの「通知」、表 `st_push_subs`）で銘柄と件数を知らせる。手動の「いま集め直す」では送らない
 - 確かめ：`x-cron-key` を付けて `{"action":"preview","symbols":[...],"hours":N}` で、保存しないで組み立てを見られる
+
+## 銘柄の健康診断（「調べる」タブ）
+株の名前かコードを入れると、決算と株価から「成長・稼ぐ力・財務（借金の少なさ）・配当・割安さ」を0〜5点で採点して5角形の図にし、いちばん低い所をひと言で出す。採点は決まった基準の計算だけでAIは使わない（料金なし）。見るだけで注文は出さない。
+- 画面：`health.js`（タブを開いたときに読み込む）。関数：`stock-health`（`search`＝名前・コードで探す、`diagnose`＝診断）。表：`st_health_cache`（取得結果を12時間、銘柄一覧は7日とっておく。書き込みは関数だけ）
+- 日本株：J-Quants 無料プランの `/fins/summary`（過去2年分の決算・会社予想）、`/equities/bars/daily`（12週間遅れの株価）、`/equities/master`（銘柄名・業種）。PERは会社予想の1株利益（なければ前の期）
+- 米国株：SEC EDGAR の XBRL（companyfacts。10-K・10-Q の数字、キー不要）と Tiingo の日足（株価・配当）。PERは直近12か月の1株利益。会社予想は無料では取れないので、成長は3年前との比較を使う
+- 点数：各軸4〜5項目の目安（例：自己資本比率40%以上、PER15倍以下）を満たした割合×5。無料のデータに無い項目は「取れない」と出して計算から外す。業種平均とは比べない
+- ETF・REIT・投資信託・米国外の会社（20-F）は決算データがないので、診断できないと表示する
+- 「この銘柄を検証する」で検証タブの銘柄に入れて開く
+- 確かめ：`x-cron-key` を付けて `{"action":"probe","symbols":[{"market":"JP","symbol":"7203"}]}`（とっておかない）
