@@ -1394,10 +1394,11 @@ async function loadStatus() {
 
 /* ---------- 画面切り替え ---------- */
 function switchView(v) {
-  ["vBT", "vPaper", "vMkt", "vSet"].forEach(x => $(x).classList.toggle("hidden", x !== v));
+  ["vBT", "vPaper", "vMkt", "vCal", "vSet"].forEach(x => $(x).classList.toggle("hidden", x !== v));
   [...$("tabs").children].forEach(b => b.classList.toggle("on", b.dataset.v === v));
   if (v === "vPaper") loadBots();
   if (v === "vMkt") loadMarket();
+  if (v === "vCal") import("./events.js").then(m => m.show()).catch(e => toast("持ち株の画面を開けませんでした：" + e.message));
   if (v === "vSet") { loadStatus(); pushRefresh().catch(() => {}); }
   window.scrollTo(0, 0);
 }
@@ -1413,6 +1414,9 @@ $("authForm").onsubmit = async e => {
 };
 $("logout").onclick = () => sb.auth.signOut();
 
+// 持ち株カレンダー（events.js）と共用
+window.__st = { sb, toast, esc };
+
 let authReady = false;
 sb.auth.onAuthStateChange((_ev, session) => {
   const u = session?.user ?? null;
@@ -1421,7 +1425,7 @@ sb.auth.onAuthStateChange((_ev, session) => {
   $("auth").classList.toggle("hidden", !!user);
   $("app").classList.toggle("hidden", !user);
   $("tabs").classList.toggle("hidden", !user);
-  if (user) { $("whoami").textContent = `${user.email} でログイン中`; if (location.hash === "#paper") switchView("vPaper"); }
+  if (user) { $("whoami").textContent = `${user.email} でログイン中`; if (location.hash === "#paper") switchView("vPaper"); if (location.hash === "#cal") switchView("vCal"); }
 });
 
 /* ---------- 初期化 ---------- */

@@ -202,6 +202,50 @@ h3.sub{font-size:14px;margin:6px 0 6px}
 .ok{color:var(--up);font-weight:600}.ng{color:var(--dn);font-weight:600}
 ol.steps{margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.75}
 ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--soft);padding:1px 5px;border-radius:4px}
+
+/* 持ち株カレンダー */
+.evhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.evhead h2{margin:0}
+.evnav{border:none;background:var(--soft);border-radius:999px;width:34px;height:34px;font-size:18px}
+.evhead2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.evhead2 h2{margin:0;white-space:nowrap}.evhead2 .seg{flex:0 1 220px}
+.evleg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.evleg button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 11px;font-size:12px;color:var(--mu);display:flex;align-items:center;gap:5px}
+.evleg button.on{color:var(--ink);border-color:var(--ink)}
+.evgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.evw{font-size:11px;color:var(--mu);text-align:center;padding:2px 0 4px}
+.evc{border:none;background:var(--soft);border-radius:8px;min-height:48px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px}
+.evc.pad{background:none}
+.evc span{font-family:var(--mono);font-size:12px}
+.evc i{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;font-style:normal}
+.evc.today{outline:2px solid var(--acc);outline-offset:-2px}
+.evc.sel{background:var(--ink);color:#fff}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none;background:var(--mu)}
+.dot.earn{background:#6b4fbf}.dot.div,.dot.rec,.dot.last,.dot.exdiv{background:var(--acc)}.dot.moveu{background:var(--up)}.dot.moved{background:var(--dn)}.dot.trade{background:#c99a12}
+.dot.est{background:transparent!important;box-shadow:inset 0 0 0 1.5px #6b4fbf}
+.dot.div.est{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.evr{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--soft)}
+.evr:first-of-type{border-top:0}
+.evr .dot{margin-top:6px}
+.evd{width:40px;flex:none;font-size:13px;line-height:1.2}.evd small{display:block;color:var(--mu);font-size:10px}
+.evt{min-width:0;font-size:13px;line-height:1.5}
+.evt b{display:block;font-size:13px}
+.evt span{display:block}
+.evt em{font-style:normal;font-size:10px;border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:6px;color:var(--mu)}
+.evt small{display:block;color:var(--mu);font-size:11px}
+.evday{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.evpaper{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;background:var(--soft);border-radius:10px;padding:8px 12px;margin-top:10px;font-family:var(--mono)}
+.evpaper small{width:100%;font-family:inherit;color:var(--mu)}
+.evh{border-top:1px solid var(--line);padding:10px 0}
+.evh:first-of-type{border-top:0;padding-top:0}
+.evh1{display:flex;justify-content:space-between;gap:10px}
+.evh1 b{font-size:14px}.evh1 small{display:block;color:var(--mu);font-size:11px}
+.evp{text-align:right;white-space:nowrap;font-size:13px}
+.evsts{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.evst{font-size:11px;border-radius:999px;padding:2px 8px;background:var(--soft)}
+.evst.ok{color:var(--up)}.evst.warn{color:var(--warn)}.evst.ng{color:var(--dn)}
+.evact{display:flex;gap:14px}.evact .linkbtn{margin-top:6px}
+.evform{border-top:1px solid var(--line);margin-top:10px;padding-top:12px}
 </style>
 <!-- 画面の拡大を止める（2本指・ダブルタップ・入力時の自動拡大） -->
 <style>html,body{touch-action:manipulation}input,textarea,select{font-size:16px !important}</style>
@@ -422,6 +466,11 @@ ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--sof
       </div>
     </div>
 
+    <!-- 持ち株カレンダー -->
+    <div id="vCal" class="hidden">
+      <div id="evBody"><div class="card empty"><span class="spin"></span>読み込み中…</div></div>
+    </div>
+
     <!-- 設定 -->
     <div id="vSet" class="hidden">
       <div class="card">
@@ -466,6 +515,7 @@ ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--sof
   <button data-v="vBT" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/></svg>検証</button>
   <button data-v="vPaper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/></svg>模擬取引</button>
   <button data-v="vMkt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 4 16 3-8h6"/></svg>市況</button>
+  <button data-v="vCal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="8.5" cy="15" r="1"/><circle cx="15.5" cy="15" r="1"/></svg>持ち株</button>
   <button data-v="vSet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button>
 </nav>
 
