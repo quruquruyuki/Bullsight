@@ -213,9 +213,9 @@ function score(m: M, market: "JP" | "US") {
   let weak = "", strong = "";
   if (low) {
     const reason = low.checks.find(c => c.ok === false)?.bad ?? "";
-    weak = low.score! >= 4 ? `目立って弱い所はありません。いちばん低いのは${low.label}（${low.score}点）です。` : `弱いのは${low.label}（${low.score}点）です。${reason}${reason && !/[。]$/.test(reason) ? "。" : ""}`;
+    weak = low.score! >= 4 ? `目立って弱い所はありません。いちばん低いのは${low.label}（${low.score!.toFixed(1)}点）です。` : `弱いのは${low.label}（${low.score!.toFixed(1)}点）です。${reason}${reason && !/[。]$/.test(reason) ? "。" : ""}`;
   }
-  if (high && high !== low && high.score! >= 3) strong = `強いのは${high.label}（${high.score}点）です。`;
+  if (high && high !== low && high.score! >= 3) strong = `強いのは${high.label}（${high.score!.toFixed(1)}点）です。`;
   const total = got.length ? Math.round(got.reduce((s, a) => s + a.score!, 0) * 10) / 10 : null;
   const key = { per: per != null && per >= 0 ? per : null, pbr: pbr != null && pbr >= 0 ? pbr : null, yld, payout, roe, opm, eqRatio: m.eqRatio, salesGrowth: g1, npGrowth: g2 };
   return { axes, weak, strong, total, totalMax: got.length * 5, key };
