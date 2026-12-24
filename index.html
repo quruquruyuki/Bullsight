@@ -493,6 +493,12 @@ ol.steps code,p code{font-family:var(--mono);font-size:12px;background:var(--sof
         <button class="linkbtn hidden" id="pushOff">この端末の通知をオフにする</button>
       </div>
       <div class="card">
+        <h2>持ち株ニュースの朝まとめ</h2>
+        <label class="nwchk"><input type="checkbox" id="nwEnabled"> 毎朝8時にニュースを集める</label>
+        <p class="hint" id="nwSetState" style="margin:0 0 8px"></p>
+        <p class="hint" style="margin:0">オンにすると、持ち株と動いている模擬取引の銘柄の発表を毎朝集めて、持ち株タブのいちばん上に並べます。悪い材料があった朝は、上の「通知」をオンにした端末に知らせます。良い・悪いをAIで判定するときは1回1円未満の料金がかかります（持ち株タブで切り替え）。</p>
+      </div>
+      <div class="card">
         <h2>株価データの接続</h2>
         <div id="keyStatus"><div class="empty"><span class="spin"></span>確認中…</div></div>
       </div>

@@ -11,8 +11,11 @@
 // 良い・悪いの判定: Claude（app_settings stock-trader/news_model、初期値 claude-haiku-5-5）。
 //   オフ（stock-trader/news_ai = false）のときは言葉で簡単に判定（無料）
 // Secrets: TIINGO_API_KEY / ANTHROPIC_API_KEY / ALLOWED_EMAIL（株ラボ・ほかのアプリと共用）
-// action: 定時実行（x-cron-key = st_config cron_key）/ get・run・set_ai（ログイン中の本人だけ）
+// action: 定時実行・preview・test_push（x-cron-key = st_config cron_key）/ get・run・set_ai・set_enabled（ログイン中の本人だけ）
+// 設定 stock-trader/news_enabled（初期値オフ）：オフの間は何も集めず、AIも通知も動かない
+// 悪い材料が1件以上あった朝だけ、株ラボの通知（表 st_push_subs、鍵は st_config vapid）で知らせる
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { sendPush, type Vapid } from "./push.ts";
 
 const norm = (k: string) => k.toUpperCase().replace(/[^A-Z0-9]/g, "");
 function env(name: string, ...aliases: string[]): string {
@@ -251,6 +254,32 @@ async function costYen(model: string, u: { input: number; output: number }) {
   return Math.round(usd * fx * 100) / 100;
 }
 
+/* ---------- 通知（株ラボの通知と同じしくみ） ---------- */
+async function notify(userId: string, msg: { title: string; body: string; tag?: string; url?: string }) {
+  const { data: subs } = await db.from("st_push_subs").select("*").eq("user_id", userId);
+  if (!subs?.length) return { subs: 0, sent: 0 };
+  const { data: k } = await db.from("st_config").select("value").eq("key", "vapid").maybeSingle();
+  if (!k?.value) return { subs: subs.length, sent: 0, error: "通知の鍵がありません（株ラボの設定で通知をオンにしてください）" };
+  const v = JSON.parse(k.value) as Vapid;
+  let sent = 0; const errors: string[] = [];
+  for (const s of subs) {
+    try {
+      const r = await sendPush(s, msg, v, ALLOWED_EMAIL ? `mailto:${ALLOWED_EMAIL}` : undefined);
+      if (r === "ok") sent++;
+      else if (r === "gone") await db.from("st_push_subs").delete().eq("id", s.id);
+      else errors.push(r.slice(0, 120));
+    } catch (e) { errors.push((e as Error).message.slice(0, 120)); }
+  }
+  return { subs: subs.length, sent, ...(errors.length ? { error: errors.join(" / ") } : {}) };
+}
+function badNotice(groups: { sym: string; name: string; items: { judge?: string }[] }[]) {
+  const bad = groups.map(g => ({ g, n: g.items.filter(i => i.judge === "bad").length })).filter(x => x.n);
+  if (!bad.length) return null;
+  const total = bad.reduce((a, x) => a + x.n, 0);
+  const body = bad.slice(0, 6).map(({ g, n }) => `${g.sym}${g.name && g.name !== g.sym ? " " + g.name.slice(0, 12) : ""} ${n}件`).join("・") + (bad.length > 6 ? ` ほか${bad.length - 6}銘柄` : "") + "。くわしくは株ラボの持ち株タブで";
+  return { title: `株ラボ：持ち株に悪い材料が${total}件`, body, tag: "st-news", url: "./#cal" };
+}
+
 /* ---------- まとめる ---------- */
 async function build(userId: string, trigger: "cron" | "manual", test: { market: "JP" | "US"; symbol: string }[] | null = null, hours?: number, testAi = false) {
   const notes: string[] = [];
@@ -294,8 +323,14 @@ async function build(userId: string, trigger: "cron" | "manual", test: { market:
   const { error } = await db.from("st_news").upsert({ user_id: userId, d, data, built_at: data.built_at }, { onConflict: "user_id,d" });
   if (error) throw new HttpError(500, error.message);
   await db.from("st_news").delete().eq("user_id", userId).lt("d", addDays(d, -30));
-  await setSetting("news_run", { at: data.built_at, trigger, ...data.summary, ai_ok: ai.ok ?? null }, "株ラボ：持ち株ニュースの朝まとめが最後に動いた時刻（stock-news）");
-  return { d, ...data };
+  let pushed: any = null;
+  const notice = trigger === "cron" ? badNotice(groups) : null; // 悪い材料のあった朝だけ（手動の集め直しでは送らない）
+  if (notice) {
+    try { pushed = await notify(userId, notice); } catch (e) { pushed = { error: (e as Error).message }; }
+    await db.from("st_news").update({ data: { ...data, pushed } }).eq("user_id", userId).eq("d", d);
+  }
+  await setSetting("news_run", { at: data.built_at, trigger, ...data.summary, ai_ok: ai.ok ?? null, pushed }, "株ラボ：持ち株ニュースの朝まとめが最後に動いた時刻（stock-news）");
+  return { d, ...data, pushed };
 }
 
 /* ---------- ログイン確認 ---------- */
@@ -329,6 +364,11 @@ Deno.serve(async (req) => {
       const { data: k } = await db.from("st_config").select("value").eq("key", "cron_key").maybeSingle();
       if (!k?.value || cronKey !== k.value) throw new HttpError(401, "unauthorized");
       if (body.action === "preview") return json(await build(await ownerId(), "manual", Array.isArray(body.symbols) ? body.symbols : null, body.hours, body.ai === true));
+      if (body.action === "test_push") return json(await notify(await ownerId(), { title: "株ラボ：朝まとめの通知テスト", body: "悪い材料が出た朝は、こう知らせます", tag: "st-news", url: "./#cal" }));
+      if (!(await setting<boolean>("news_enabled", false))) {
+        await setSetting("news_run", { at: new Date().toISOString(), trigger: "cron", skipped: "off" }, "株ラボ：持ち株ニュースの朝まとめが最後に動いた時刻（stock-news）");
+        return json({ ok: true, skipped: "off" });
+      }
       const r = await build(await ownerId(), "cron");
       return json({ ok: true, d: r.d, summary: r.summary, ai: r.ai, notes: r.notes });
     }
@@ -336,9 +376,15 @@ Deno.serve(async (req) => {
     switch (body.action) {
       case "get": {
         const { data } = await db.from("st_news").select("d,data").eq("user_id", user.id).order("d", { ascending: false }).limit(7);
-        return json({ days: data ?? [], ai: (await setting<boolean>("news_ai", true)) !== false, model: await setting<string>("news_model", "claude-haiku-5-5") });
+        return json({ days: data ?? [], enabled: (await setting<boolean>("news_enabled", false)) === true, ai: (await setting<boolean>("news_ai", true)) !== false, model: await setting<string>("news_model", "claude-haiku-5-5") });
       }
-      case "run": return json(await build(user.id, "manual"));
+      case "run":
+        if (!(await setting<boolean>("news_enabled", false))) throw new HttpError(400, "朝まとめはオフです。株ラボの設定タブでオンにしてください");
+        return json(await build(user.id, "manual"));
+      case "set_enabled": {
+        await setSetting("news_enabled", body.on === true, "株ラボ：持ち株ニュースの朝まとめを集めるか（初期値オフ。オフの間は集めず、AIも通知も動かない）");
+        return json({ enabled: body.on === true });
+      }
       case "set_ai": {
         await setSetting("news_ai", body.on === true, "株ラボ：持ち株ニュースの良い・悪いをAIで判定するか（オンだと少し料金がかかる）");
         return json({ ai: body.on === true });

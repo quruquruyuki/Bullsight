@@ -5,7 +5,7 @@ const { sb, toast, esc } = window.__st;
 const FN = "stock-news";
 const $ = id => document.getElementById(id);
 
-let days = [], idx = 0, aiOn = true, model = "", busy = false, inited = false, onlyMat = false;
+let days = [], idx = 0, aiOn = true, enabled = false, loaded = false, model = "", busy = false, inited = false, onlyMat = false;
 
 async function call(action, body = {}) {
   const { data: d, error } = await sb.functions.invoke(FN, { body: { action, ...body } });
@@ -45,6 +45,10 @@ function render() {
   const box = $("nwBody");
   if (!box) return;
   const day = days[idx]?.data;
+  if (loaded && !enabled) {
+    box.innerHTML = `<div class="card"><h2>けさの持ち株ニュース</h2><p class="hint">朝まとめはいまオフです。設定タブの「持ち株ニュースの朝まとめ」でオンにすると、毎朝8時に持ち株と動いている模擬取引の銘柄の発表を集めて、良い材料か悪い材料かと前の日の値動きを添えてここに並べます。オフの間は何も集めず、料金も通知もありません。</p></div>`;
+    return;
+  }
   const head = `<div class="evhead2"><h2>けさの持ち株ニュース</h2>${days.length > 1 ? `<div class="nwdays">${days.map((x, i) => `<button data-i="${i}" class="${i === idx ? "on" : ""}">${md(x.d)}</button>`).join("")}</div>` : ""}</div>`;
   if (!day) {
     box.innerHTML = `<div class="card">${head}<p class="hint">毎朝8時ごろ、持ち株と動いている模擬取引の銘柄のニュース・適時開示を集めて、良い材料か悪い材料かと前の日の値動きを添えてここに並べます。まだ一度も集めていません。</p>
@@ -65,6 +69,7 @@ function render() {
     ${day.notes?.length ? `<details class="more flat"><summary>取れないもの・データの元</summary><div class="body hint">${day.notes.map(esc).join("<br>")}</div></details>` : ""}
     <div class="btns"><button class="btn ghost" id="nwRun">${busy ? `<span class="spin"></span>集めています…` : "いま集め直す"}</button></div>
     ${aiNote(day.ai)}
+    ${day.pushed ? `<p class="hint">${day.pushed.sent ? `悪い材料があったので、${day.pushed.sent}台の端末に通知しました。` : day.pushed.subs ? "悪い材料がありましたが、通知を送れませんでした。" : "悪い材料がありましたが、通知をオンにした端末がありません（設定タブの「通知」）。"}</p>` : ""}
   </div>`;
 }
 function aiNote(a) {
@@ -74,7 +79,7 @@ function aiNote(a) {
 }
 
 async function load() {
-  try { const d = await call("get"); days = d.days ?? []; aiOn = d.ai; model = d.model; idx = 0; render(); }
+  try { const d = await call("get"); days = d.days ?? []; aiOn = d.ai; model = d.model; enabled = d.enabled === true; loaded = true; idx = 0; render(); }
   catch (e) { const b = $("nwBody"); if (b) b.innerHTML = `<div class="card"><h2>けさの持ち株ニュース</h2><div class="err">${esc(e.message)}</div></div>`; }
 }
 function bind() {
@@ -100,4 +105,24 @@ export function show() {
   if (!inited) { inited = true; bind(); }
   if (!days.length) $("nwBody").innerHTML = `<div class="card empty"><span class="spin"></span>ニュースを読み込み中…</div>`;
   load();
+}
+
+// 設定タブの「持ち株ニュースの朝まとめ」（集めるかどうか。初期値オフ）
+let setInited = false;
+export async function settings() {
+  const box = $("nwEnabled"), st = $("nwSetState");
+  if (!box) return;
+  if (!setInited) {
+    setInited = true;
+    box.addEventListener("change", async () => {
+      const on = box.checked; box.disabled = true;
+      try { await call("set_enabled", { on }); enabled = on; toast(on ? "朝まとめをオンにしました（次は明日の朝8時）" : "朝まとめをオフにしました"); if (st) st.textContent = on ? "オン：毎朝8時に集めます。いますぐ見たいときは持ち株タブの「いま集める」で。" : "オフ：何も集めません（料金・通知もなし）。"; }
+      catch (e) { box.checked = !on; toast(e.message); }
+      box.disabled = false;
+    });
+  }
+  try {
+    const d = await call("get"); enabled = d.enabled === true; box.checked = enabled;
+    if (st) st.textContent = enabled ? "オン：毎朝8時に集めます。いますぐ見たいときは持ち株タブの「いま集める」で。" : "オフ：何も集めません（料金・通知もなし）。";
+  } catch (e) { if (st) st.textContent = e.message; }
 }
