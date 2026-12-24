@@ -148,7 +148,7 @@ type M = {
   sales: number | null; salesPrev: number | null; np: number | null; npPrev: number | null; np3: number | null; op: number | null;
   eq: number | null; eqPrev: number | null; ta: number | null; cash: number | null; cfo: number | null;
   eqRatio: number | null; eps: number | null; epsBasis: string; bps: number | null; price: number | null;
-  dps: number | null; dpsPrev: number | null; dpsFcst: number | null; npFcst: number | null; yearsLabel: string;
+  dps: number | null; dpsPrev: number | null; dpsFcst: number | null; npFcst: number | null; yearsLabel: string; fin?: boolean;
 };
 function score(m: M, market: "JP" | "US") {
   const g1 = growth(m.sales, m.salesPrev), g2 = growth(m.np, m.npPrev);
@@ -169,8 +169,8 @@ function score(m: M, market: "JP" | "US") {
   const earn = [
     check("ROE（自己資本で稼ぐ力）10%以上", roe == null ? null : roe >= 0.1, pct0(roe), `ROEが${pct0(roe)}で、持っているお金のわりに稼ぐ力が弱めです`),
     check("営業利益率10%以上", opm == null ? null : opm >= 0.1, pct0(opm), `営業利益率が${pct0(opm)}で、本業の利幅が薄めです`),
-    check("本業で現金が入っている（営業CFがプラス）", m.cfo == null ? null : m.cfo > 0, m.cfo == null ? "—" : m.cfo > 0 ? "プラス" : "マイナス", "本業で現金が出ていっています（営業キャッシュフローがマイナス）"),
-    check("現金の入りが純利益以上（利益の質）", m.cfo == null || m.np == null ? null : m.cfo >= m.np, m.cfo == null || m.np == null || !m.np ? "—" : `${times(m.cfo / m.np)}`, "入ってくる現金が純利益より少なく、利益が現金になりきっていません"),
+    check("本業で現金が入っている（営業CFがプラス）", m.fin || m.cfo == null ? null : m.cfo > 0, m.fin ? "金融業は対象外" : m.cfo == null ? "—" : m.cfo > 0 ? "プラス" : "マイナス", "本業で現金が出ていっています（営業キャッシュフローがマイナス）"),
+    check("現金の入りが純利益以上（利益の質）", m.fin || m.cfo == null || m.np == null ? null : m.cfo >= m.np, m.fin ? "金融業は対象外" : m.cfo == null || m.np == null || !m.np ? "—" : `${times(m.cfo / m.np)}`, "入ってくる現金が純利益より少なく、利益が現金になりきっていません"),
   ];
   const cashR = m.cash != null && m.ta ? m.cash / m.ta : null;
   const ge = growth(m.eq, m.eqPrev);
@@ -178,7 +178,7 @@ function score(m: M, market: "JP" | "US") {
     check("自己資本比率40%以上", m.eqRatio == null ? null : m.eqRatio >= 0.4, pct0(m.eqRatio), `自己資本比率が${pct0(m.eqRatio)}で、借金などの負債が多めです`),
     check("自己資本比率20%以上（最低ライン）", m.eqRatio == null ? null : m.eqRatio >= 0.2, pct0(m.eqRatio), `自己資本比率が${pct0(m.eqRatio)}しかなく、負債がかなり多い状態です`),
     check("自己資本が前の年より増えた", ge == null ? null : ge > 0, pct(ge), "自己資本が前の年より減りました"),
-    check("現金が総資産の10%以上", cashR == null ? null : cashR >= 0.1, pct0(cashR), `手元の現金が総資産の${pct0(cashR)}で、少なめです`),
+    check("現金が総資産の10%以上", m.fin || cashR == null ? null : cashR >= 0.1, m.fin ? "金融業は対象外" : pct0(cashR), `手元の現金が総資産の${pct0(cashR)}で、少なめです`),
   ];
   const payDps = m.dps;
   const yld = payDps != null && m.price ? payDps / m.price : null;
@@ -264,8 +264,9 @@ async function diagnoseJP(sym: string, force: boolean, write: boolean) {
       sales: pickJ(last, "Sales"), salesPrev: prev ? pickJ(prev, "Sales") : null, np: pickJ(last, "NP"), npPrev: prev ? pickJ(prev, "NP") : null, np3: null,
       op: pickJ(last, "OP"), eq: pickJ(last, "ShEq") ?? pickJ(last, "Eq"), eqPrev: prev ? (pickJ(prev, "ShEq") ?? pickJ(prev, "Eq")) : null, ta: pickJ(last, "TA"), cash: num(last.CashEq), cfo: num(last.CFO),
       eqRatio, eps, epsBasis: epsF != null ? "会社予想の1株利益" : "前の期の1株利益", bps, price, dps, dpsPrev, dpsFcst, npFcst, yearsLabel: "",
+      fin: /銀行|保険|証券|その他金融/.test(master?.s ?? "") || pickJ(last, "OP") == null,
     };
-    if (m.op == null && m.sales == null) notes.push("銀行・保険などは売上・営業利益の形がちがうので、稼ぐ力の一部が取れません。");
+    if (m.fin) notes.push("銀行・保険などの金融業は、預金や保険料の出入りで現金の流れや自己資本比率の形がちがうので、営業利益・現金の項目は点から外しています。財務の点も低く出やすいです。");
     const sc = score(m, "JP");
     notes.push("株価は J-Quants 無料プランのため約12週間前の値です。割安さと配当利回りはその株価で計算しています。");
     notes.push("基準は一般的な目安で、同じ業種の平均とは比べていません。");
