@@ -1,6 +1,6 @@
 {
-  "name": "株ラボ",
-  "short_name": "株ラボ",
+  "name": "Bullsight",
+  "short_name": "Bullsight",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

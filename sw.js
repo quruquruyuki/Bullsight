@@ -1,4 +1,4 @@
-const CACHE = "st-v26";
+const CACHE = "st-v27";
 const SHELL = ["./", "index.html", "app.js", "engine.js", "research.js", "events.js", "news.js", "health.js", "config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
@@ -22,7 +22,7 @@ self.addEventListener("fetch", e => {
 self.addEventListener("push", e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "株ラボ", {
+  e.waitUntil(self.registration.showNotification(d.title || "Bullsight", {
     body: d.body || "", tag: d.tag || "st", renotify: true,
     icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url: d.url || "./" },
   }));
