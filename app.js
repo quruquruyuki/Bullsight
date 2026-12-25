@@ -1028,7 +1028,7 @@ $("btNotion").onclick = async () => {
         `初期資金：${money(cfg.initialCash, m)}／売買単位：${cfg.lot}株／買う量：${sizeText(cfg, m)}`,
         `相場フィルター：${regimeText(cfg)}`,
         `損切り：${cfg.slPct ? cfg.slPct + "%" : "なし"}／利確：${cfg.tpPct ? cfg.tpPct + "%" : "なし"}${exitKey(cfg) ? "／" + exitLabel(cfg) : ""}／手数料：${cfg.feePct}%／滑り：${cfg.slipPct}%`,
-        "約定：終値で判定し翌営業日の始値で約定（株ラボで計算）",
+        "約定：終値で判定し翌営業日の始値で約定（Bullsightで計算）",
       ] },
       { type: "h", text: "成績" },
       { type: "table", rows: [["", "この戦略", "買って持ち続けた場合"],
@@ -1063,7 +1063,7 @@ async function pushRefresh() {
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
   const on = !!sub && Notification.permission === "granted";
-  st.innerHTML = on ? `<span class="ok">この端末で通知オン</span>` : Notification.permission === "denied" ? `<span class="ng">通知が拒否されています。端末の設定から株ラボの通知を許可してください。</span>` : "この端末の通知はオフです。";
+  st.innerHTML = on ? `<span class="ok">この端末で通知オン</span>` : Notification.permission === "denied" ? `<span class="ng">通知が拒否されています。端末の設定からBullsightの通知を許可してください。</span>` : "この端末の通知はオフです。";
   $("pushOn").classList.toggle("hidden", on); $("pushTest").classList.toggle("hidden", !on); $("pushOff").classList.toggle("hidden", !on);
 }
 $("pushOn").onclick = async () => {

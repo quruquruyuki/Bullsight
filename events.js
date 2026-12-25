@@ -38,7 +38,7 @@ function allEvents() {
   const ev = data.events.filter(e => e.type !== "move" || Math.abs(e.pct) >= th);
   for (const t of trades) ev.push({
     d: t.d, type: "trade", mk: bots[t.bot_id]?.market ?? "", sym: t.symbol, name: bots[t.bot_id]?.name ?? "模擬取引",
-    title: `模擬取引：${t.side === "buy" ? "買い" : "売り"} ${t.symbol}`, est: false, src: "株ラボの模擬取引",
+    title: `模擬取引：${t.side === "buy" ? "買い" : "売り"} ${t.symbol}`, est: false, src: "Bullsightの模擬取引",
     detail: `${esc(bots[t.bot_id]?.name ?? "")}・${Number(t.qty).toLocaleString("ja-JP")}株 @${price(t.price, bots[t.bot_id]?.market)}${t.pnl != null ? `・損益 ${t.pnl > 0 ? "+" : ""}${price(t.pnl, bots[t.bot_id]?.market)}` : ""}`,
   });
   return ev.filter(e => shown[group(e.type)]).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
@@ -103,7 +103,7 @@ function render() {
     </div>
     ${data.notes.length ? `<div class="notes">${data.notes.map(esc).join("<br>")}</div>` : ""}
     <button class="btn ghost" id="evRefresh">最新にする</button>
-    <p class="hint">配当・決算は12時間ごと、株価は株ラボと同じ仕組みで取り直します。「最新にする」でいま取り直します（J-Quantsの無料プランは1分に5回までなので、日本株が多いと時間がかかります）。</p>`;
+    <p class="hint">配当・決算は12時間ごと、株価はBullsightと同じ仕組みで取り直します。「最新にする」でいま取り直します（J-Quantsの無料プランは1分に5回までなので、日本株が多いと時間がかかります）。</p>`;
 }
 function row(e, withDate) {
   const g = group(e.type), cl = e.type === "move" ? (e.pct > 0 ? "moveu" : "moved") : g;
@@ -141,7 +141,7 @@ function editForm() {
     </div>
     <div class="row"><label class="lab" for="evName">名前（空なら自動）</label><input id="evName" class="in" maxlength="60" value="${esc(f.name ?? "")}"></div>
     <div class="row"><label class="lab" for="evNote">メモ（なくてもよい）</label><input id="evNote" class="in" maxlength="100" value="${esc(f.note ?? "")}" placeholder="NISA、楽天証券 など"></div>
-    ${f.market === "JP" && f.kind === "fund" ? `<p class="hint">日本の投資信託は、株ラボのデータ源に情報がないため、一覧に並べるだけになります（値動き・分配金・決算日は取れません）。</p>` : ""}
+    ${f.market === "JP" && f.kind === "fund" ? `<p class="hint">日本の投資信託は、Bullsightのデータ源に情報がないため、一覧に並べるだけになります（値動き・分配金・決算日は取れません）。</p>` : ""}
     <div class="btns"><button class="btn acc" id="evSave">${f.id ? "保存" : "足す"}</button>${f.id ? `<button class="btn ghost" id="evCancel">やめる</button>` : ""}</div>
     <div class="err" id="evErr"></div>
   </div>`;
