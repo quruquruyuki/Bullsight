@@ -1,7 +1,7 @@
-// 株ラボ（stock-trader）の Edge Function：持ち株ニュースの朝まとめ
+// Bullsight（stock-trader）の Edge Function：持ち株ニュースの朝まとめ
 // 毎朝 8:00（JST, pg_cron）に、持ち株（st_holdings）と動いている模擬取引ボットの銘柄について、
 // ニュース・適時開示を集め、良い材料か悪い材料かと前の日の値動きを一言ずつ添えて表 st_news に入れる。
-// 見るだけ。売買・証券口座へのつなぎ込みは一切しない。株ラボ本体（stock-trader）は触らない。
+// 見るだけ。売買・証券口座へのつなぎ込みは一切しない。Bullsight本体（stock-trader）は触らない。
 //
 // データ源（無料で使えるものだけ）
 //   米国株の発表: SEC EDGAR の提出書類（8-K・10-Q・10-K など。米国政府の公開データ・無料）。Tiingo のニュースAPIは無料プランでは使えない（403）
@@ -10,10 +10,10 @@
 //   日本株のニュース記事・前日の値動き: 取れない（規約上自動で集められる無料の元がない／J-Quants無料版は12週間遅れ）
 // 良い・悪いの判定: Claude（app_settings stock-trader/news_model、初期値 claude-haiku-5-5）。
 //   オフ（stock-trader/news_ai = false）のときは言葉で簡単に判定（無料）
-// Secrets: TIINGO_API_KEY / ANTHROPIC_API_KEY / ALLOWED_EMAIL（株ラボ・ほかのアプリと共用）
+// Secrets: TIINGO_API_KEY / ANTHROPIC_API_KEY / ALLOWED_EMAIL（Bullsight・ほかのアプリと共用）
 // action: 定時実行・preview・test_push（x-cron-key = st_config cron_key）/ get・run・set_ai・set_enabled（ログイン中の本人だけ）
 // 設定 stock-trader/news_enabled（初期値オフ）：オフの間は何も集めず、AIも通知も動かない
-// 悪い材料が1件以上あった朝だけ、株ラボの通知（表 st_push_subs、鍵は st_config vapid）で知らせる
+// 悪い材料が1件以上あった朝だけ、Bullsightの通知（表 st_push_subs、鍵は st_config vapid）で知らせる
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { sendPush, type Vapid } from "./push.ts";
 
@@ -88,7 +88,7 @@ async function symbolsFor(userId: string) {
   }
   for (const b of bs ?? []) for (const s of (b.cfg?.symbols ?? []) as string[]) add(b.market === "JP" ? "JP" : "US", s, null, "模擬取引");
   const list = [...map.values()].slice(0, 40);
-  // 名前を株ラボの銘柄一覧から補う
+  // 名前をBullsightの銘柄一覧から補う
   for (const s of list) if (s.name === s.symbol) {
     const { data } = await db.from("st_symbols").select("name").eq("market", s.market).eq("symbol", s.symbol).maybeSingle();
     if (data?.name) s.name = data.name;
@@ -254,12 +254,12 @@ async function costYen(model: string, u: { input: number; output: number }) {
   return Math.round(usd * fx * 100) / 100;
 }
 
-/* ---------- 通知（株ラボの通知と同じしくみ） ---------- */
+/* ---------- 通知（Bullsightの通知と同じしくみ） ---------- */
 async function notify(userId: string, msg: { title: string; body: string; tag?: string; url?: string }) {
   const { data: subs } = await db.from("st_push_subs").select("*").eq("user_id", userId);
   if (!subs?.length) return { subs: 0, sent: 0 };
   const { data: k } = await db.from("st_config").select("value").eq("key", "vapid").maybeSingle();
-  if (!k?.value) return { subs: subs.length, sent: 0, error: "通知の鍵がありません（株ラボの設定で通知をオンにしてください）" };
+  if (!k?.value) return { subs: subs.length, sent: 0, error: "通知の鍵がありません（Bullsightの設定で通知をオンにしてください）" };
   const v = JSON.parse(k.value) as Vapid;
   let sent = 0; const errors: string[] = [];
   for (const s of subs) {
@@ -276,8 +276,8 @@ function badNotice(groups: { sym: string; name: string; items: { judge?: string 
   const bad = groups.map(g => ({ g, n: g.items.filter(i => i.judge === "bad").length })).filter(x => x.n);
   if (!bad.length) return null;
   const total = bad.reduce((a, x) => a + x.n, 0);
-  const body = bad.slice(0, 6).map(({ g, n }) => `${g.sym}${g.name && g.name !== g.sym ? " " + g.name.slice(0, 12) : ""} ${n}件`).join("・") + (bad.length > 6 ? ` ほか${bad.length - 6}銘柄` : "") + "。くわしくは株ラボの持ち株タブで";
-  return { title: `株ラボ：持ち株に悪い材料が${total}件`, body, tag: "st-news", url: "./#cal" };
+  const body = bad.slice(0, 6).map(({ g, n }) => `${g.sym}${g.name && g.name !== g.sym ? " " + g.name.slice(0, 12) : ""} ${n}件`).join("・") + (bad.length > 6 ? ` ほか${bad.length - 6}銘柄` : "") + "。くわしくはBullsightの持ち株タブで";
+  return { title: `Bullsight：持ち株に悪い材料が${total}件`, body, tag: "st-news", url: "./#cal" };
 }
 
 /* ---------- まとめる ---------- */
@@ -329,7 +329,7 @@ async function build(userId: string, trigger: "cron" | "manual", test: { market:
     try { pushed = await notify(userId, notice); } catch (e) { pushed = { error: (e as Error).message }; }
     await db.from("st_news").update({ data: { ...data, pushed } }).eq("user_id", userId).eq("d", d);
   }
-  await setSetting("news_run", { at: data.built_at, trigger, ...data.summary, ai_ok: ai.ok ?? null, pushed }, "株ラボ：持ち株ニュースの朝まとめが最後に動いた時刻（stock-news）");
+  await setSetting("news_run", { at: data.built_at, trigger, ...data.summary, ai_ok: ai.ok ?? null, pushed }, "Bullsight：持ち株ニュースの朝まとめが最後に動いた時刻（stock-news）");
   return { d, ...data, pushed };
 }
 
@@ -364,9 +364,9 @@ Deno.serve(async (req) => {
       const { data: k } = await db.from("st_config").select("value").eq("key", "cron_key").maybeSingle();
       if (!k?.value || cronKey !== k.value) throw new HttpError(401, "unauthorized");
       if (body.action === "preview") return json(await build(await ownerId(), "manual", Array.isArray(body.symbols) ? body.symbols : null, body.hours, body.ai === true));
-      if (body.action === "test_push") return json(await notify(await ownerId(), { title: "株ラボ：朝まとめの通知テスト", body: "悪い材料が出た朝は、こう知らせます", tag: "st-news", url: "./#cal" }));
+      if (body.action === "test_push") return json(await notify(await ownerId(), { title: "Bullsight：朝まとめの通知テスト", body: "悪い材料が出た朝は、こう知らせます", tag: "st-news", url: "./#cal" }));
       if (!(await setting<boolean>("news_enabled", false))) {
-        await setSetting("news_run", { at: new Date().toISOString(), trigger: "cron", skipped: "off" }, "株ラボ：持ち株ニュースの朝まとめが最後に動いた時刻（stock-news）");
+        await setSetting("news_run", { at: new Date().toISOString(), trigger: "cron", skipped: "off" }, "Bullsight：持ち株ニュースの朝まとめが最後に動いた時刻（stock-news）");
         return json({ ok: true, skipped: "off" });
       }
       const r = await build(await ownerId(), "cron");
@@ -379,14 +379,14 @@ Deno.serve(async (req) => {
         return json({ days: data ?? [], enabled: (await setting<boolean>("news_enabled", false)) === true, ai: (await setting<boolean>("news_ai", true)) !== false, model: await setting<string>("news_model", "claude-haiku-5-5") });
       }
       case "run":
-        if (!(await setting<boolean>("news_enabled", false))) throw new HttpError(400, "朝まとめはオフです。株ラボの設定タブでオンにしてください");
+        if (!(await setting<boolean>("news_enabled", false))) throw new HttpError(400, "朝まとめはオフです。Bullsightの設定タブでオンにしてください");
         return json(await build(user.id, "manual"));
       case "set_enabled": {
-        await setSetting("news_enabled", body.on === true, "株ラボ：持ち株ニュースの朝まとめを集めるか（初期値オフ。オフの間は集めず、AIも通知も動かない）");
+        await setSetting("news_enabled", body.on === true, "Bullsight：持ち株ニュースの朝まとめを集めるか（初期値オフ。オフの間は集めず、AIも通知も動かない）");
         return json({ enabled: body.on === true });
       }
       case "set_ai": {
-        await setSetting("news_ai", body.on === true, "株ラボ：持ち株ニュースの良い・悪いをAIで判定するか（オンだと少し料金がかかる）");
+        await setSetting("news_ai", body.on === true, "Bullsight：持ち株ニュースの良い・悪いをAIで判定するか（オンだと少し料金がかかる）");
         return json({ ai: body.on === true });
       }
       default: throw new HttpError(400, "unknown action");

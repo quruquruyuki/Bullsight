@@ -1,4 +1,4 @@
-// 株ラボ（stock-trader）の Edge Function
+// Bullsight（stock-trader）の Edge Function
 // ・株価の取得と保存（日本株: J-Quants API、米国株: Tiingo、恐怖指数: Cboe の VIX・日経平均VI、政策金利: FRED）
 // ・模擬取引ボットの作成・実行・停止（実際の注文は一切出さない）
 //
@@ -368,7 +368,7 @@ async function runBot(bot: any, preloaded?: Record<string, Bar[]>) {
   }
   const summary = runSummary(bot, r);
   // 名前が「（動作テスト）」で始まるボットは通知しない
-  if (summary && !String(bot.name).startsWith("（動作テスト）")) { try { await notify(bot.user_id, { title: `株ラボ｜${bot.name}`, body: summary, tag: `bot-${bot.id}`, url: "./#paper" }); } catch (e) { console.error(e); } }
+  if (summary && !String(bot.name).startsWith("（動作テスト）")) { try { await notify(bot.user_id, { title: `Bullsight｜${bot.name}`, body: summary, tag: `bot-${bot.id}`, url: "./#paper" }); } catch (e) { console.error(e); } }
   return { processed: days, trades: r.trades.length, halted: r.state.halted };
 }
 
@@ -448,7 +448,7 @@ Deno.serve(async (req) => {
         await db.from("st_push_subs").delete().eq("user_id", user.id).eq("endpoint", String(body.endpoint ?? ""));
         return json({ ok: true });
       case "push_test": {
-        const sent = await notify(user.id, { title: "株ラボ", body: "通知のテストです。模擬取引で約定したときや、安全装置で止まったときにお知らせします。", tag: "test", url: "./" });
+        const sent = await notify(user.id, { title: "Bullsight", body: "通知のテストです。模擬取引で約定したときや、安全装置で止まったときにお知らせします。", tag: "test", url: "./" });
         if (!sent) throw new HttpError(400, "通知を送れる端末がありません。この端末で通知をオンにしてください");
         return json({ sent });
       }

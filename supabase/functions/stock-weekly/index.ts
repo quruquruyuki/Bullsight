@@ -1,4 +1,4 @@
-// 株ラボ：週末のまとめ通知。各ボットの今週の損益と、恐怖指数の水準を1通で届ける
+// Bullsight：週末のまとめ通知。各ボットの今週の損益と、恐怖指数の水準を1通で届ける
 // pg_cron から毎週土曜の朝に呼ぶ（st_config の cron_key で確かめる）。{"dry":true} なら送らずに文面だけ返す
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { sendPush, type Vapid } from "./push.ts";
@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
       if (!body.dry && v?.value) {
         const vapid = JSON.parse(v.value) as Vapid;
         for (const s of (subs ?? []).filter(s => s.user_id === u)) {
-          const r = await sendPush(s, { title: "株ラボ｜今週のまとめ", body: text, tag: "weekly", url: "./#paper" }, vapid);
+          const r = await sendPush(s, { title: "Bullsight｜今週のまとめ", body: text, tag: "weekly", url: "./#paper" }, vapid);
           if (r === "ok") sent++; else if (r === "gone") await db.from("st_push_subs").delete().eq("id", s.id); else console.error("push", r);
         }
       }
