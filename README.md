@@ -91,3 +91,6 @@ Supabase → Edge Functions → Secrets に登録する。
 - ETF・REIT・投資信託・米国外の会社（20-F）は決算データがないので、診断できないと表示する
 - 「この銘柄を検証する」で検証タブの銘柄に入れて開く
 - 確かめ：`x-cron-key` を付けて `{"action":"probe","symbols":[{"market":"JP","symbol":"7203"}]}`（とっておかない）
+
+## 動き
+全アプリ共通の動き（https://quruquruyuki.github.io/motion/）を読み込んでいます。ボタンの押し心地、読み込み中の文字、一覧の出方などが自動でつきます。止めたいときは `<html data-motion="off">`。
