@@ -1430,7 +1430,7 @@ $("authForm").onsubmit = async e => {
   e.preventDefault();
   $("authBtn").disabled = true; $("authMsg").textContent = "";
   const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
-  if (error) $("authMsg").textContent = error.message.includes("Invalid login") ? "メールアドレスかパスワードが違います。" : "エラー：" + error.message;
+  if (error) { $("authMsg").textContent = error.message.includes("Invalid login") ? "メールアドレスかパスワードが違います。" : "エラー：" + error.message; window.Motion?.shake($("authMsg").closest("form")||$("authMsg").parentElement); }
   $("authBtn").disabled = false;
 };
 $("logout").onclick = () => sb.auth.signOut();
