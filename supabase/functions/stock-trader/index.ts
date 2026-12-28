@@ -57,6 +57,9 @@ async function getJson(url: string, init: RequestInit, label: string) {
   }
   throw new HttpError(502, `${label} が混み合っています。少し待ってからもう一度お試しください`);
 }
+// 休場日の行：出来高0で始値・高値・安値・終値がすべて同じ（前の日の終値をそのまま入れた行）。
+// Tiingo は米国の休場日（12/25 など）にこういう行を返すことがあり、そのまま使うと休場日に約定してしまう
+const isNoTradeBar = (b: Bar) => !(b.v > 0) && b.o === b.h && b.h === b.l && b.l === b.c;
 const ymd = (s: string) => /^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : String(s).slice(0, 10);
 
 async function fetchJP(code: string, from: string | null): Promise<{ bars: Bar[]; name: string | null }> {
@@ -82,6 +85,9 @@ async function fetchJP(code: string, from: string | null): Promise<{ bars: Bar[]
   };
   try { await get(true); }
   catch (e) { if (from && e instanceof HttpError && /\(4\d\d\)|（4\d\d）/.test(e.message)) await get(false); else throw e; }
+  // 休場日の行は捨てる
+  const traded = bars.filter(b => !isNoTradeBar(b));
+  bars.length = 0; bars.push(...traded);
   let name: string | null = null;
   try {
     const m = await getJson(`https://api.jquants.com/v2/equities/master?code=${encodeURIComponent(code)}`, { headers }, "J-Quants");
@@ -98,7 +104,7 @@ async function fetchUS(ticker: string, from: string | null): Promise<{ bars: Bar
   const rows = await getJson(`https://api.tiingo.com/tiingo/daily/${t}/prices?startDate=${from ?? "2000-01-01"}&resampleFreq=daily`, { headers }, "Tiingo");
   const bars: Bar[] = (rows ?? []).filter((r: any) => (r.adjClose ?? r.close) != null).map((r: any) => ({
     d: String(r.date).slice(0, 10), o: r.adjOpen ?? r.open, h: r.adjHigh ?? r.high, l: r.adjLow ?? r.low, c: r.adjClose ?? r.close, v: r.adjVolume ?? r.volume ?? 0,
-  }));
+  })).filter((b: Bar) => !isNoTradeBar(b)); // 休場日の行は捨てる
   let name: string | null = null;
   try { name = (await getJson(`https://api.tiingo.com/tiingo/daily/${t}`, { headers }, "Tiingo")).name ?? null; } catch (_) { /* 任意 */ }
   return { bars, name };
@@ -187,7 +193,8 @@ async function loadBars(market: Market, symbol: string, from: string | null): Pr
     if (from) q = q.gte("d", from);
     const { data, error } = await q;
     if (error) throw new HttpError(500, error.message);
-    out.push(...(data as Bar[]));
+    // 株（JP・US）は、前に保存してしまった休場日の行を読み飛ばす（指標は出来高がないので対象外）
+    out.push(...(market === "IX" ? (data as Bar[]) : (data as Bar[]).filter(b => !isNoTradeBar(b))));
     if (!data || data.length < 1000) break;
   }
   return out;
