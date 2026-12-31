@@ -1,0 +1,2 @@
+-- 自動実行の見回り：各実行（18:10・翌8:10 JST）の30分後に、実行が来ていない・株価が届いていないボットがないか確かめて知らせる
+select cron.schedule('stock-trader-watchdog', '40 9,23 * * 1-5', $$select net.http_post(url := 'https://oqtyorwlrnrcyjxiassg.supabase.co/functions/v1/stock-trader', body := '{"action":"watchdog"}'::jsonb, headers := jsonb_build_object('Content-Type','application/json','x-cron-key',(select value from public.st_config where key='cron_key')), timeout_milliseconds := 60000)$$);

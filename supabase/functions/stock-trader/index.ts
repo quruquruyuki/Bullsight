@@ -364,7 +364,7 @@ async function runBot(bot: any, preloaded?: Record<string, Bar[]>) {
   q = bot.last_run_at ? q.eq("last_run_at", bot.last_run_at) : q.is("last_run_at", null);
   const { data: saved, error: saveErr } = await q.select("id");
   if (saveErr) throw new HttpError(500, saveErr.message);
-  if (!saved?.length) return { processed: 0, trades: 0, halted: false, skipped: "別の実行と重なったため見送りました" };
+  if (!saved?.length) return { processed: 0, trades: 0, halted: false, errors: [] as string[], skipped: "別の実行と重なったため見送りました" };
   if (r.trades.length) {
     const { error } = await db.from("st_trades").insert(r.trades.map(t => ({ ...t, bot_id: bot.id, user_id: bot.user_id })));
     if (error) throw new HttpError(500, "取引履歴の保存に失敗しました: " + error.message);
@@ -376,7 +376,59 @@ async function runBot(bot: any, preloaded?: Record<string, Bar[]>) {
   const summary = runSummary(bot, r);
   // 名前が「（動作テスト）」で始まるボットは通知しない
   if (summary && !String(bot.name).startsWith("（動作テスト）")) { try { await notify(bot.user_id, { title: `Bullsight｜${bot.name}`, body: summary, tag: `bot-${bot.id}`, url: "./#paper" }); } catch (e) { console.error(e); } }
-  return { processed: days, trades: r.trades.length, halted: r.state.halted };
+  return { processed: days, trades: r.trades.length, halted: r.state.halted, errors };
+}
+
+/* ---------- 自動実行の失敗のお知らせ ---------- */
+// 同じ内容は24時間に1回まで。直ったら「元に戻りました」を1回だけ送る。
+// 自動実行の中の失敗（run）と、見回り（watch）の結果は別々に覚える
+const ALERT_REPEAT_MS = 24 * 60 * 60 * 1000;
+export function alertDecision(prev: { sig: string; at: string } | null, problems: string[], now = Date.now()): "send" | "recover" | "skip" {
+  const sig = problems.join("\n");
+  if (!problems.length) return prev?.sig ? "recover" : "skip";
+  if (prev?.sig === sig && now - Date.parse(prev.at) < ALERT_REPEAT_MS) return "skip";
+  return "send";
+}
+const jst = (iso: string | null) => iso ? new Date(Date.parse(iso) + 9 * 3600e3).toISOString().slice(5, 16).replace("-", "/").replace("T", " ") : "記録なし";
+async function alertRun(kind: "run" | "watch", userIds: string[], problems: string[]) {
+  const key = `run_alert_${kind}`;
+  const { data } = await db.from("st_config").select("value").eq("key", key).maybeSingle();
+  let prev: { sig: string; at: string } | null = null;
+  try { prev = data?.value ? JSON.parse(data.value) : null; } catch (_) { prev = null; }
+  const what = alertDecision(prev, problems);
+  if (what === "skip") return what;
+  const title = what === "send" ? (kind === "run" ? "Bullsight｜自動実行で問題がありました" : "Bullsight｜自動実行が止まっているかもしれません") : "Bullsight｜自動実行が元に戻りました";
+  const body = what === "send" ? [...problems.slice(0, 4), ...(problems.length > 4 ? [`ほか${problems.length - 4}件`] : [])].join("\n") : "前にお知らせした問題は、今回の実行では出ていません";
+  for (const u of [...new Set(userIds)]) { try { await notify(u, { title, body, tag: `run-alert-${kind}`, url: "./#paper" }); } catch (e) { console.error(e); } }
+  await db.from("st_config").upsert({ key, value: JSON.stringify({ sig: problems.join("\n"), at: new Date().toISOString() }) });
+  return what;
+}
+// 平日の日数（from の翌日から to まで）。休場日は数えてしまうので、少し余裕をみて使う
+export function weekdaysAfter(from: string, to: string) {
+  let n = 0;
+  const d = new Date(from + "T00:00:00Z"), end = new Date(to + "T00:00:00Z");
+  for (d.setUTCDate(d.getUTCDate() + 1); d <= end; d.setUTCDate(d.getUTCDate() + 1)) { const w = d.getUTCDay(); if (w !== 0 && w !== 6) n++; }
+  return n;
+}
+// 見回り：自動実行のあとに呼ぶ。実行が来ていない・株価が何日も届いていないボットを探して知らせる
+const WATCH_LATE_MS = 90 * 60 * 1000;
+const STALE_WEEKDAYS = 3;
+async function watchdog(test = false) {
+  const { data: bots } = await db.from("st_bots").select("id,user_id,name,market,state,last_run_at").eq("active", true);
+  const users = (bots ?? []).map(b => b.user_id);
+  if (test) {
+    for (const u of [...new Set(users)]) await notify(u, { title: "Bullsight｜お知らせのテスト", body: "自動実行で問題があったときは、このように届きます", tag: "run-alert-test", url: "./#paper" });
+    return { test: true, users: new Set(users).size };
+  }
+  const now = Date.now(), today = new Date(now).toISOString().slice(0, 10);
+  const problems: string[] = [];
+  for (const b of bots ?? []) {
+    if (!b.last_run_at || now - Date.parse(b.last_run_at) > WATCH_LATE_MS) { problems.push(`${b.name}：自動実行が来ていません（最後は${jst(b.last_run_at)}）`); continue; }
+    const ld = b.state?.lastDate;
+    // 米国株は日本時間の翌朝に前の日の分を処理するので、1日ずれる
+    if (ld && weekdaysAfter(ld, today) - (b.market === "US" ? 1 : 0) > STALE_WEEKDAYS) problems.push(`${b.name}：${ld}より新しい株価が届いていません`);
+  }
+  return { problems, alert: await alertRun("watch", users, problems) };
 }
 
 async function runAll() {
@@ -386,13 +438,20 @@ async function runAll() {
     try { await ensure("IX", s, false, RUN_REFRESH_MS); } catch (e) { out[`IX:${s}`] = { error: e instanceof Error ? e.message : String(e) }; }
   }
   const { data: bots } = await db.from("st_bots").select("*").eq("active", true);
+  const problems: string[] = [];
   for (const b of bots ?? []) {
-    try { out[b.id] = await runBot(b); }
-    catch (e) {
+    try {
+      const r = await runBot(b);
+      out[b.id] = r;
+      if (r.errors?.length) problems.push(`${b.name}：データを取れませんでした（${r.errors[0].slice(0, 80)}）`);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
       out[b.id] = { error: String(e) };
-      await db.from("st_bots").update({ last_run_at: new Date().toISOString(), last_message: "エラー: " + (e instanceof Error ? e.message : e) }).eq("id", b.id);
+      problems.push(`${b.name}：エラーで止まりました（${msg.slice(0, 80)}）`);
+      await db.from("st_bots").update({ last_run_at: new Date().toISOString(), last_message: "エラー: " + msg }).eq("id", b.id);
     }
   }
+  try { out.alert = await alertRun("run", (bots ?? []).map(b => b.user_id), problems); } catch (e) { console.error("alert", e); }
   return out;
 }
 
@@ -424,6 +483,12 @@ Deno.serve(async (req) => {
       const { data: k } = await db.from("st_config").select("value").eq("key", "cron_key").maybeSingle();
       if (!k?.value || req.headers.get("x-cron-key") !== k.value) throw new HttpError(401, "unauthorized");
       return json({ ok: true, result: await runAll() });
+    }
+    // 自動実行の見回り（pg_cron から、各実行の30分後）。{"test":true} ならテストのお知らせを送る
+    if (body.action === "watchdog") {
+      const { data: k } = await db.from("st_config").select("value").eq("key", "cron_key").maybeSingle();
+      if (!k?.value || req.headers.get("x-cron-key") !== k.value) throw new HttpError(401, "unauthorized");
+      return json({ ok: true, result: await watchdog(!!body.test) });
     }
     // 恐怖指数の取得テスト・更新（同じ合言葉で守る）
     if (body.action === "ix_refresh") {
